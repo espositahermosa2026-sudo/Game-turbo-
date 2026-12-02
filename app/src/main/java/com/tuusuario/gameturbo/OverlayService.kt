@@ -1,3 +1,4 @@
+
 package com.tuusuario.gameturbo
 
 import android.app.ActivityManager
@@ -425,6 +426,30 @@ class OverlayService : Service() {
         label: String,
         done: () -> Unit = {}
     ) {
+        // La grabación solo se inicia o detiene al pulsar Grabar.
+        if (label == "Grabar") {
+            val newState = !(toggleStates[label] ?: false)
+
+            msgView?.text = if (newState) {
+                "Iniciando grabación..."
+            } else {
+                "Deteniendo grabación..."
+            }
+
+            Thread {
+                val msg = ShizukuHelper.recordScreen(newState)
+                val active = ShizukuHelper.isRecording()
+
+                handler.post {
+                    toggleStates["Grabar"] = active
+                    msgView?.text = "Grabar: $msg"
+                    done()
+                }
+            }.start()
+
+            return
+        }
+
         val newState = !(toggleStates[label] ?: false)
         toggleStates[label] = newState
 
@@ -482,7 +507,6 @@ class OverlayService : Service() {
                 "Limpiador de RAM" -> ShizukuHelper.cleanRam()
                 "Alto rend." -> ShizukuHelper.highPerformance(newState)
                 "Bloq. notif." -> ShizukuHelper.blockNotifications(newState)
-                "Grabar" -> ShizukuHelper.recordScreen(newState)
                 else -> null
             }
 
@@ -687,6 +711,14 @@ class OverlayService : Service() {
                 .start()
 
             runFunction(label) {
+                if (label == "Grabar") {
+                    val active = toggleStates["Grabar"] == true
+                    circle.background = circleBg(active, s)
+                    icon.setColorFilter(
+                        if (active) AColor.WHITE else tealInt
+                    )
+                }
+
                 if (label == "Limpiador de RAM") {
                     handler.postDelayed({
                         circle.background = circleBg(false, s)
@@ -695,7 +727,8 @@ class OverlayService : Service() {
                 }
             }
 
-            if (canToggle) {
+            // Grabar cambia de color solo después de la confirmación.
+            if (canToggle && label != "Grabar") {
                 val active = toggleStates[label] == true
                 circle.background = circleBg(active, s)
                 icon.setColorFilter(
