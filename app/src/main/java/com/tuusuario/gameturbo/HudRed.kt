@@ -577,7 +577,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
 
     private fun u(v: Float): Int = (v * s).toInt()
 
-    // Los elementos normales se colocan delante de los paneles.
     private fun at(
         root: FrameLayout,
         view: View,
@@ -595,7 +594,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
         root.addView(view, lp)
     }
 
-    // Paneles de fondo con elevación baja.
     private fun panel(
         root: FrameLayout,
         x: Float,
@@ -610,7 +608,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
         v.elevation = 2f * s
     }
 
-    // Placas decorativas detrás de los textos.
     private fun plate(
         root: FrameLayout,
         x: Float,
@@ -677,17 +674,14 @@ class HudRed(private val ctx: Context, private val s: Float) {
         root.clipChildren = false
         root.clipToPadding = false
 
-        // Marco exterior siempre detrás del contenido.
         val outerFrame = HudOuterFrame(ctx, s)
         at(root, outerFrame, 0f, 0f, 1882f, 836f)
         outerFrame.elevation = 0f
 
-        // Fondos principales.
         panel(root, 80f, 190f, 470f, 465f, 35f)
         panel(root, 570f, 190f, 720f, 465f, 42f)
         panel(root, 1310f, 190f, 490f, 465f, 35f)
 
-        // Encabezado izquierdo: reloj.
         plate(root, 120f, 65f, 420f, 105f, HBlue)
         at(root, glyph(0, HBlue), 155f, 85f, 65f, 65f)
 
@@ -706,7 +700,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
         }
         at(root, clock, 220f, 78f, 290f, 80f)
 
-        // Título central superior.
         plate(root, 765f, 35f, 365f, 125f, HPurple)
         at(
             root,
@@ -714,7 +707,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
             800f, 55f, 295f, 80f
         )
 
-        // Encabezado derecho.
         plate(root, 1370f, 65f, 420f, 105f, HBlue)
         at(
             root,
@@ -723,7 +715,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
         )
         at(root, glyph(2, HBlue), 1705f, 87f, 65f, 60f)
 
-        // Títulos de secciones.
         plate(root, 105f, 175f, 330f, 75f, HBlue)
         at(root, glyph(2, HBlue), 135f, 190f, 48f, 48f)
         at(
@@ -748,7 +739,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
             1450f, 185f, 240f, 55f
         )
 
-        // Ocho controles con nombre visible.
         val grid = listOf(
             "Edit Keymap",
             "Girar pantalla",
@@ -771,52 +761,46 @@ class HudRed(private val ctx: Context, private val s: Float) {
             }
         }
 
-        // Medidores RAM, FPS y CPU.
         val gg = HudGauges(ctx, s)
         gauges = gg
         at(root, gg, 585f, 205f, 690f, 430f)
 
-        // Imagen decorativa central.
         at(
             root,
             art(R.drawable.gameplay_dragon),
             850f, 565f, 155f, 75f
         )
 
-        // Panel derecho.
+        // Banner derecho.
         at(root, HudBanner(ctx, s), 1335f, 265f, 455f, 190f)
 
-        // Nuevo personaje usando la imagen subida a drawable.
+        // Personaje: gameplay_personaje_banner.png
         at(
             root,
             art(
-                R.drawable.gameplay_personaje_banner
+                R.drawable.gameplay_personaje_banner,
                 ImageView.ScaleType.FIT_CENTER
             ),
             1600f, 265f, 170f, 155f
         )
 
-        // Botón Grabar.
         items["Grabar"]?.let {
             it.background = HudTileDrawable(s)
             it.elevation = 9f * s
             at(root, it, 1340f, 475f, 430f, 80f)
         }
 
-        // Botón Apps flotantes.
         items["Apps flotantes"]?.let {
             it.background = HudTileDrawable(s)
             it.elevation = 9f * s
             at(root, it, 1340f, 565f, 430f, 80f)
         }
 
-        // Barra inferior de brillo.
         panel(root, 120f, 685f, 600f, 105f, 35f)
         at(root, glyph(0, HBlue), 155f, 705f, 65f, 65f)
         at(root, text("Brillo", 30f, HBlue), 245f, 695f, 130f, 40f)
         at(root, bright, 265f, 730f, 420f, 45f)
 
-        // Placa central inferior.
         plate(root, 770f, 670f, 350f, 125f, HPurple)
         at(
             root,
@@ -824,7 +808,6 @@ class HudRed(private val ctx: Context, private val s: Float) {
             800f, 690f, 290f, 80f
         )
 
-        // Barra inferior de volumen.
         panel(root, 1160f, 685f, 600f, 105f, 35f)
         at(root, glyph(1, HPurple), 1195f, 705f, 70f, 65f)
         at(root, text("Volumen", 30f, HPurple), 1290f, 695f, 160f, 40f)
