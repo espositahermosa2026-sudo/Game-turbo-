@@ -86,7 +86,7 @@ object ShizukuHelper {
         return brief(runCommand("cmd notification set_dnd ${if (enable) "alarms" else "off"}"))
     }
 
-    // Cierra todas las apps de terceros menos el juego, el teclado, el launcher, esta app y Shizuku
+    // Cierra apps de terceros menos el juego, teclado, launcher, esta app y Shizuku
     fun cleanRam(): String {
         val keep = mutableSetOf("com.tuusuario.gameturbo", "moe.shizuku.privileged.api")
         keep.addAll(knownGames)
@@ -141,17 +141,25 @@ object ShizukuHelper {
     }
 
     // ---- Grabación de pantalla ----
-    // Solo inicia cuando recibe enable = true.
+
+    fun isRecording(): Boolean {
+        return runCommand("pidof screenrecord")
+            .trim()
+            .let { it.isNotEmpty() && !it.startsWith("Error:") }
+    }
+
     // Guarda segmentos de hasta 3 minutos en Películas/GameTurbo.
+    // Solo inicia cuando recibe enable = true.
     fun recordScreen(enable: Boolean): String {
         val flag = "/data/local/tmp/gt_rec"
 
         if (enable) {
-            val existing = runCommand("pidof screenrecord").trim()
-
-            if (existing.isNotEmpty()) {
+            if (isRecording()) {
                 return "ya hay una grabación activa"
             }
+
+            // Limpia una marca anterior antes de iniciar.
+            runCommand("rm -f $flag")
 
             runCommand(
                 "mkdir -p /sdcard/Movies/GameTurbo; " +
@@ -164,9 +172,7 @@ object ShizukuHelper {
 
             Thread.sleep(2000)
 
-            val pid = runCommand("pidof screenrecord").trim()
-
-            return if (pid.isNotEmpty()) {
+            return if (isRecording()) {
                 "grabando (partes de 3 min)"
             } else {
                 runCommand("rm -f $flag")
