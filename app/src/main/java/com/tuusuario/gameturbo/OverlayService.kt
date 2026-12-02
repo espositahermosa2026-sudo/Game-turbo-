@@ -1,4 +1,3 @@
-
 package com.tuusuario.gameturbo
 
 import android.app.ActivityManager
@@ -45,6 +44,7 @@ class OverlayService : Service() {
     private var msgView: TextView? = null
 
     private val tealInt = AColor.parseColor("#35E8FF")
+    private val purpleInt = AColor.parseColor("#A66BFF")
     private val grayText = AColor.WHITE
 
     private val BUBBLE_SIZE_DP = 56
@@ -160,12 +160,18 @@ class OverlayService : Service() {
         }
 
         val circle = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    AColor.parseColor("#FF354967"),
+                    AColor.parseColor("#FF111A2D"),
+                    AColor.parseColor("#FF080D19")
+                )
+            ).apply {
                 shape = GradientDrawable.OVAL
-                setColor(AColor.parseColor("#E9101016"))
                 setStroke(dp(2), tealInt)
             }
-            elevation = dp(10).toFloat()
+            elevation = dp(12).toFloat()
         }
 
         val logo = TextView(this).apply {
@@ -208,10 +214,12 @@ class OverlayService : Service() {
         )
 
         val line = View(this).apply {
-            background = GradientDrawable().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(tealInt, purpleInt, tealInt)
+            ).apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = lineWidth / 2f
-                setColor(tealInt)
             }
             elevation = dp(10).toFloat()
             visibility = View.GONE
@@ -283,7 +291,6 @@ class OverlayService : Service() {
 
         container.setOnTouchListener { _, event ->
             when (event.action) {
-
                 MotionEvent.ACTION_DOWN -> {
                     initialX = params.x
                     initialY = params.y
@@ -345,7 +352,6 @@ class OverlayService : Service() {
                         } catch (_: Exception) {
                         }
                     }
-
                     true
                 }
 
@@ -354,7 +360,6 @@ class OverlayService : Service() {
                         togglePanel()
                     } else {
                         val (screenW, _) = screenSize()
-
                         val leftDistance = params.x
                         val rightDistance =
                             screenW - (params.x + touchWidth)
@@ -371,9 +376,7 @@ class OverlayService : Service() {
                                 showLine(1)
                             }
 
-                            else -> {
-                                showCircle()
-                            }
+                            else -> showCircle()
                         }
 
                         try {
@@ -381,7 +384,6 @@ class OverlayService : Service() {
                         } catch (_: Exception) {
                         }
                     }
-
                     true
                 }
 
@@ -559,18 +561,26 @@ class OverlayService : Service() {
         active: Boolean,
         s: Float
     ): GradientDrawable =
-        GradientDrawable().apply {
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (active) {
+                intArrayOf(
+                    AColor.parseColor("#FFFFFFFF"),
+                    AColor.parseColor("#FF35E8FF"),
+                    AColor.parseColor("#FF287DAB")
+                )
+            } else {
+                intArrayOf(
+                    AColor.parseColor("#FF354765"),
+                    AColor.parseColor("#FF17243C"),
+                    AColor.parseColor("#FF090F1E")
+                )
+            }
+        ).apply {
             shape = GradientDrawable.OVAL
-
-            setColor(
-                if (active) AColor.parseColor("#35E8FF")
-                else AColor.parseColor("#B3151B30")
-            )
-
             setStroke(
                 (3f * s).toInt().coerceAtLeast(1),
-                if (active) AColor.WHITE
-                else AColor.parseColor("#35E8FF")
+                if (active) AColor.WHITE else tealInt
             )
         }
 
@@ -581,26 +591,39 @@ class OverlayService : Service() {
     ): View {
         val canToggle = label in toggleLabels
         val startActive = canToggle && (toggleStates[label] == true)
-        val circleSize = (64f * s).toInt()
+
+        val circleSize = (38f * s).toInt().coerceAtLeast(1)
+        val iconSize = (23f * s).toInt().coerceAtLeast(1)
 
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, (12f * s).toInt(), 0, 0)
+            gravity = Gravity.CENTER
+            setPadding(0, (3f * s).toInt(), 0, 0)
 
-            background = GradientDrawable().apply {
-                setColor(AColor.parseColor("#33151B30"))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    AColor.parseColor("#FF344966"),
+                    AColor.parseColor("#FF17243D"),
+                    AColor.parseColor("#FF0A1122")
+                )
+            ).apply {
                 setStroke(
                     (2f * s).toInt().coerceAtLeast(1),
-                    AColor.parseColor("#7656C9")
+                    purpleInt
                 )
                 cornerRadius = 14f * s
             }
+
+            elevation = 9f * s
+            clipToPadding = false
+            clipChildren = false
         }
 
         val circle = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             background = circleBg(startActive, s)
+            elevation = 5f * s
         }
 
         val icon = ImageView(this).apply {
@@ -617,8 +640,6 @@ class OverlayService : Service() {
             )
         }
 
-        val iconSize = (34f * s).toInt()
-
         circle.addView(
             icon,
             LinearLayout.LayoutParams(iconSize, iconSize)
@@ -630,6 +651,10 @@ class OverlayService : Service() {
             setTextColor(grayText)
             gravity = Gravity.CENTER
             maxLines = 2
+            includeFontPadding = false
+            setLineSpacing(0f, 0.9f)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setShadowLayer(2f * s, 0f, 1f * s, tealInt)
         }
 
         item.addView(
@@ -643,11 +668,24 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = (4f * s).toInt()
+                topMargin = (2f * s).toInt()
             }
         )
 
         item.setOnClickListener {
+            item.animate()
+                .scaleX(0.96f)
+                .scaleY(0.96f)
+                .setDuration(80)
+                .withEndAction {
+                    item.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(100)
+                        .start()
+                }
+                .start()
+
             runFunction(label) {
                 if (label == "Limpiador de RAM") {
                     handler.postDelayed({
@@ -713,13 +751,24 @@ class OverlayService : Service() {
         val thumbSize = (30f * s).toInt()
         val inset = ((thumbSize - thickness) / 2).coerceAtLeast(0)
 
-        val background = GradientDrawable().apply {
-            setColor(AColor.parseColor("#292F48"))
+        val background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                AColor.parseColor("#FF53617D"),
+                AColor.parseColor("#FF202A43")
+            )
+        ).apply {
             cornerRadius = thickness / 2f
         }
 
-        val foreground = GradientDrawable().apply {
-            setColor(tealInt)
+        val foreground = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                AColor.WHITE,
+                tealInt,
+                AColor.parseColor("#FF1787B5")
+            )
+        ).apply {
             cornerRadius = thickness / 2f
         }
 
@@ -743,7 +792,6 @@ class OverlayService : Service() {
 
         seekBar.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
-
                 override fun onProgressChanged(
                     bar: SeekBar?,
                     progress: Int,
@@ -753,7 +801,6 @@ class OverlayService : Service() {
                 }
 
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
-
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             }
         )
