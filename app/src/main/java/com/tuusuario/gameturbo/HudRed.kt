@@ -790,7 +790,7 @@ class HudRed(private val ctx: Context, private val s: Float) {
         at(
             root,
             art(
-                R.drawable.gameplay_banner,
+                R.drawable.gameplay_personaje_banner
                 ImageView.ScaleType.FIT_CENTER
             ),
             1600f, 265f, 170f, 155f
