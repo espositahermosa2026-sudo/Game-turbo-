@@ -43,6 +43,7 @@ object ShizukuHelper {
                 String::class.java
             )
             method.isAccessible = true
+
             val process = method.invoke(
                 null,
                 arrayOf("sh", "-c", command),
@@ -69,8 +70,13 @@ object ShizukuHelper {
     fun highPerformance(enable: Boolean): String {
         val governor = if (enable) "performance" else "schedutil"
         val a = runCommand("cmd power set-fixed-performance-mode-enabled $enable")
+
         runCommand("settings put global low_power 0")
-        runCommand("for cpu in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo $governor > \$cpu; done")
+        runCommand(
+            "for cpu in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; " +
+                "do echo $governor > \$cpu; done"
+        )
+
         return if (a.isBlank()) {
             if (enable) "modo rendimiento activado" else "modo rendimiento desactivado"
         } else {
@@ -83,21 +89,31 @@ object ShizukuHelper {
     }
 
     fun blockNotifications(enable: Boolean): String {
-        return brief(runCommand("cmd notification set_dnd ${if (enable) "alarms" else "off"}"))
+        return brief(
+            runCommand("cmd notification set_dnd ${if (enable) "alarms" else "off"}")
+        )
     }
 
     // Cierra apps de terceros menos el juego, teclado, launcher, esta app y Shizuku
     fun cleanRam(): String {
-        val keep = mutableSetOf("com.tuusuario.gameturbo", "moe.shizuku.privileged.api")
+        val keep = mutableSetOf(
+            "com.tuusuario.gameturbo",
+            "moe.shizuku.privileged.api"
+        )
+
         keep.addAll(knownGames)
         foregroundPackage()?.let { keep.add(it) }
 
         val ime = runCommand("settings get secure default_input_method")
-            .trim().substringBefore("/")
+            .trim()
+            .substringBefore("/")
+
         if (ime.isNotEmpty() && ime != "null") keep.add(ime)
 
         val home = runCommand(
-            "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+            "cmd package resolve-activity --brief " +
+                "-a android.intent.action.MAIN " +
+                "-c android.intent.category.HOME"
         ).trim().lines().lastOrNull()?.trim()?.substringBefore("/") ?: ""
 
         if (home.isNotEmpty()) keep.add(home)
@@ -113,6 +129,7 @@ object ShizukuHelper {
 
         runCommand("am kill-all")
         runCommand("pm trim-caches 999G")
+
         return "${pkgs.size} apps cerradas"
     }
 
@@ -142,12 +159,14 @@ object ShizukuHelper {
 
             runCommand("settings put secure $kL 0; settings put secure $kR 0")
             val now = runCommand("settings get secure $kL").trim()
+
             return "sensibilidad de bordes en $now"
         }
 
         restoreKey(kL, prevL)
         restoreKey(kR, prevR)
         gBlocked = false
+
         return "sensibilidad de bordes restaurada"
     }
 
@@ -162,9 +181,9 @@ object ShizukuHelper {
     // Solo inicia cuando recibe enable = true.
     fun recordScreen(enable: Boolean): String {
         val flag = "/data/local/tmp/gt_rec"
-        val pidFile = "/data/local/tmp/gt_rec.pid"
         val folder = "/sdcard/Movies/GameTurbo"
         val log = "$folder/record.log"
+        val shellDollar = '$'
 
         if (!isReady()) {
             return "Shizuku no está conectado o autorizado"
@@ -183,24 +202,26 @@ object ShizukuHelper {
 
             runCommand(
                 "mkdir -p $folder; " +
-                    "rm -f $flag $pidFile; " +
+                    "rm -f $flag; " +
                     "touch $flag; " +
                     "echo '' > $log"
             )
 
-            val script =
-                "while [ -f $flag ]; do " +
-                    "screenrecord --bit-rate 8000000 --time-limit 180 " +
-                    "$folder/rec_\\$(date +%Y%m%d_%H%M%S).mp4 & " +
-                    "child=\\$!; " +
-                    "echo \\$child > $pidFile; " +
-                    "wait \\$child; " +
-                    "result=\\$?; " +
-                    "rm -f $pidFile; " +
-                    "if [ \\$result -ne 0 ]; then " +
-                    "echo Error:\\$result >> $log; break; fi; " +
-                    "sleep 1; " +
-                    "done"
+            // El símbolo $ de las variables del shell se inserta
+            // mediante shellDollar para evitar errores de Kotlin.
+            val script = """
+                while [ -f "$flag" ]; do
+                    screenrecord --bit-rate 8000000 --time-limit 180 \
+                        "$folder/rec_${shellDollar}(date +%Y%m%d_%H%M%S).mp4" \
+                        >> "$log" 2>&1
+                    result=${shellDollar}?
+                    if [ ${shellDollar}result -ne 0 ]; then
+                        echo Error:${shellDollar}result >> "$log"
+                        break
+                    fi
+                    sleep 1
+                done
+            """.trimIndent()
 
             runCommand(
                 "nohup sh -c '$script' " +
@@ -214,8 +235,7 @@ object ShizukuHelper {
             }
 
             val error = runCommand("tail -n 8 $log 2>&1").trim()
-
-            runCommand("rm -f $flag $pidFile")
+            runCommand("rm -f $flag")
 
             return if (error.isNotEmpty()) {
                 "Error al grabar: $error"
@@ -226,10 +246,8 @@ object ShizukuHelper {
 
         runCommand(
             "rm -f $flag; " +
-                "if [ -s $pidFile ]; then " +
-                "kill -2 \$(cat $pidFile) 2>/dev/null; fi; " +
-                "sleep 2; " +
-                "rm -f $pidFile"
+                "pkill -2 screenrecord 2>/dev/null; " +
+                "sleep 2"
         )
 
         return "Grabación detenida"
@@ -237,6 +255,7 @@ object ShizukuHelper {
 
     // ---- Toques simulados para Edit Keymap ----
     private val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     @Volatile private var motionOk = true
 
     fun touchDown(x: Int, y: Int) {
@@ -294,7 +313,9 @@ object ShizukuHelper {
             }
         }
 
-        val axis = Regex("""^(?:ABS \(0003\):\s*)?([0-9a-fA-F]{4})\s*:\s*value.*?max (\d+)""")
+        val axis = Regex(
+            """^(?:ABS \(0003\):\s*)?([0-9a-fA-F]{4})\s*:\s*value.*?max (\d+)"""
+        )
 
         for (raw in runCommand("getevent -p").lines()) {
             val l = raw.trim()
@@ -313,8 +334,10 @@ object ShizukuHelper {
                 direct = true
             } else {
                 val m = axis.find(l)
+
                 if (m != null) {
                     val mx = m.groupValues[2].toIntOrNull() ?: 0
+
                     when (m.groupValues[1].lowercase()) {
                         "0035" -> {
                             hasX = true
@@ -334,22 +357,34 @@ object ShizukuHelper {
 
     private fun ev(sb: StringBuilder, type: Int, code: Int, value: Int) {
         for (i in 0 until 16) sb.append("\\000")
+
         sb.append("\\").append(String.format("%03o", type and 0xFF))
         sb.append("\\").append(String.format("%03o", (type shr 8) and 0xFF))
         sb.append("\\").append(String.format("%03o", code and 0xFF))
         sb.append("\\").append(String.format("%03o", (code shr 8) and 0xFF))
+
         for (i in 0 until 4) {
-            sb.append("\\").append(String.format("%03o", (value shr (8 * i)) and 0xFF))
+            sb.append("\\").append(
+                String.format("%03o", (value shr (8 * i)) and 0xFF)
+            )
         }
     }
 
-    fun rawTap(sx: Int, sy: Int, ms: Int, w: Int, h: Int, rot: Int): Boolean {
+    fun rawTap(
+        sx: Int,
+        sy: Int,
+        ms: Int,
+        w: Int,
+        h: Int,
+        rot: Int
+    ): Boolean {
         initTouch()
         if (!tReady) return false
 
         val land = rot == 1 || rot == 3
         val wn = if (land) h else w
         val hn = if (land) w else h
+
         val nx: Int
         val ny: Int
 
@@ -372,8 +407,12 @@ object ShizukuHelper {
             }
         }
 
-        val rx = (nx.toLong() * (tMaxX + 1) / wn).toInt().coerceIn(0, tMaxX)
-        val ry = (ny.toLong() * (tMaxY + 1) / hn).toInt().coerceIn(0, tMaxY)
+        val rx = (nx.toLong() * (tMaxX + 1) / wn)
+            .toInt().coerceIn(0, tMaxX)
+
+        val ry = (ny.toLong() * (tMaxY + 1) / hn)
+            .toInt().coerceIn(0, tMaxY)
+
         val slot = minOf(tSlot, 9)
         tid = if (tid > 60000) 2000 else tid + 1
 
@@ -392,7 +431,10 @@ object ShizukuHelper {
         ev(up, 0, 0, 0)
 
         val sec = String.format(java.util.Locale.US, "%.3f", ms / 1000.0)
-        val out = runCommand("( printf '$down' > $tDev; sleep $sec; printf '$up' > $tDev ) 2>&1")
+
+        val out = runCommand(
+            "( printf '$down' > $tDev; sleep $sec; printf '$up' > $tDev ) 2>&1"
+        )
 
         if (out.isNotBlank()) {
             tReady = false
@@ -444,20 +486,31 @@ object ShizukuHelper {
 
     fun rotateScreen(enable: Boolean, rotation: Int) {
         if (enable) {
-            runCommand("cmd window user-rotation lock $rotation || wm set-user-rotation lock $rotation")
+            runCommand(
+                "cmd window user-rotation lock $rotation || " +
+                    "wm set-user-rotation lock $rotation"
+            )
         } else {
-            runCommand("cmd window user-rotation free || wm set-user-rotation free")
+            runCommand(
+                "cmd window user-rotation free || " +
+                    "wm set-user-rotation free"
+            )
         }
     }
 
     fun toggleVibration(enable: Boolean) {
         val mode = if (enable) 0 else 2
+
         runCommand("settings put system vibrate_when_ringing $mode")
         runCommand("settings put system haptic_feedback_enabled ${if (enable) 0 else 1}")
     }
 
     // ---- Medición de CPU y FPS ----
-    private val knownGames = listOf("com.dts.freefiremax", "com.dts.freefireth")
+    private val knownGames = listOf(
+        "com.dts.freefiremax",
+        "com.dts.freefireth"
+    )
+
     private var users = 0
 
     fun startStats() {
@@ -466,6 +519,7 @@ object ShizukuHelper {
 
         running = true
         val gen = ++generation
+
         lastTotal = 0L
         lastIdle = 0L
         layerName = null
@@ -510,6 +564,7 @@ object ShizukuHelper {
     private fun readCpu(): String {
         val line = runCommand("head -n1 /proc/stat").trim()
         val p = line.split(Regex("\\s+"))
+
         if (p.size < 8 || p[0] != "cpu") return "--"
 
         val v = p.drop(1).mapNotNull { it.toLongOrNull() }
@@ -521,14 +576,17 @@ object ShizukuHelper {
         val dIdle = idle - lastIdle
 
         val result = if (lastTotal > 0L && dTotal > 0L && dIdle >= 0L) {
-            (100.0 * (dTotal - dIdle).coerceAtLeast(0L).toDouble() / dTotal.toDouble())
-                .toInt().coerceIn(0, 100).toString()
+            (
+                100.0 * (dTotal - dIdle).coerceAtLeast(0L).toDouble() /
+                    dTotal.toDouble()
+                ).toInt().coerceIn(0, 100).toString()
         } else {
             "--"
         }
 
         lastTotal = total
         lastIdle = idle
+
         return result
     }
 
@@ -546,9 +604,12 @@ object ShizukuHelper {
 
     private fun foregroundPackage(): String? {
         val out = runCommand(
-            "dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -n 3"
+            "dumpsys activity activities | " +
+                "grep -E 'mResumedActivity|topResumedActivity' | head -n 3"
         )
-        return Regex("""u\d+ ([A-Za-z0-9_.]+)/""").find(out)?.groupValues?.get(1)
+
+        return Regex("""u\d+ ([A-Za-z0-9_.]+)/""")
+            .find(out)?.groupValues?.get(1)
     }
 
     private fun fpsOf(times: List<Long>): Int? {
@@ -562,13 +623,15 @@ object ShizukuHelper {
 
         val newest = ordered.last()
         val window = ordered.filter { it > newest - 1_000_000_000L }
+
         if (window.size < 2) return null
 
         val span = window.last() - window.first()
         if (span <= 0L) return null
 
-        return (((window.size - 1) * 1_000_000_000.0) / span)
-            .toInt().coerceIn(1, 240)
+        return (
+            ((window.size - 1) * 1_000_000_000.0) / span
+            ).toInt().coerceIn(1, 240)
     }
 
     private fun findBestLayer(): String? {
@@ -576,12 +639,15 @@ object ShizukuHelper {
             .split("\n")
             .map { it.trim() }
             .filter {
-                it.isNotEmpty() && !it.contains("'") &&
+                it.isNotEmpty() &&
+                    !it.contains("'") &&
                     !it.startsWith("Background for") &&
                     !it.startsWith("Bounds for")
             }
 
-        var cands = all.filter { l -> knownGames.any { l.contains(it) } }
+        var cands = all.filter { layer ->
+            knownGames.any { layer.contains(it) }
+        }
 
         if (cands.isEmpty()) {
             val pkg = foregroundPackage() ?: return null
@@ -594,11 +660,19 @@ object ShizukuHelper {
             "echo '@@" + it + "'; dumpsys SurfaceFlinger --latency '" + it + "'"
         }
 
-        val data = runCommand(cmd).split("@@").drop(1).mapNotNull { block ->
-            val lines = block.split("\n")
-            val times = parseTimes(lines.drop(2))
-            if (times.size >= 5) lines[0].trim() to times else null
-        }
+        val data = runCommand(cmd)
+            .split("@@")
+            .drop(1)
+            .mapNotNull { block ->
+                val lines = block.split("\n")
+                val times = parseTimes(lines.drop(2))
+
+                if (times.size >= 5) {
+                    lines[0].trim() to times
+                } else {
+                    null
+                }
+            }
 
         if (data.isEmpty()) return null
 
@@ -611,6 +685,7 @@ object ShizukuHelper {
             if (newest < newestAll - 2_000_000_000L) continue
 
             val f = fpsOf(times) ?: continue
+
             if (f > bestFps) {
                 bestFps = f
                 best = name
@@ -622,6 +697,7 @@ object ShizukuHelper {
 
     private fun maybeFindLayer() {
         val now = System.currentTimeMillis()
+
         val due = if (layerName == null) {
             now - lastFind > 2000L
         } else {
