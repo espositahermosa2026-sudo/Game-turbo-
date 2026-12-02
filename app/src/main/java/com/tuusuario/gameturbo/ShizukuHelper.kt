@@ -8,7 +8,7 @@ import java.io.InputStreamReader
 
 object ShizukuHelper {
 
-    // ---- Datos en vivo para el medidor (los lee OverlayService) ----
+    // ---- Datos en vivo para el medidor ----
     @Volatile var fps: String = "--"
     @Volatile var cpu: String = "--"
     @Volatile private var running = false
@@ -91,24 +91,32 @@ object ShizukuHelper {
         val keep = mutableSetOf("com.tuusuario.gameturbo", "moe.shizuku.privileged.api")
         keep.addAll(knownGames)
         foregroundPackage()?.let { keep.add(it) }
-        val ime = runCommand("settings get secure default_input_method").trim().substringBefore("/")
+
+        val ime = runCommand("settings get secure default_input_method")
+            .trim().substringBefore("/")
         if (ime.isNotEmpty() && ime != "null") keep.add(ime)
-        val home = runCommand("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
-            .trim().lines().lastOrNull()?.trim()?.substringBefore("/") ?: ""
+
+        val home = runCommand(
+            "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+        ).trim().lines().lastOrNull()?.trim()?.substringBefore("/") ?: ""
+
         if (home.isNotEmpty()) keep.add(home)
+
         val pkgs = runCommand("pm list packages -3")
             .lines()
             .map { it.trim().removePrefix("package:") }
             .filter { it.isNotEmpty() && it !in keep }
+
         if (pkgs.isNotEmpty()) {
             runCommand(pkgs.joinToString("; ") { "am force-stop $it" })
         }
+
         runCommand("am kill-all")
         runCommand("pm trim-caches 999G")
         return "${pkgs.size} apps cerradas"
     }
 
-    // Bloquea el gesto de regresar de los bordes izquierdo y derecho
+    // Bloquea el gesto de regresar de los bordes
     private var gBlocked = false
     private var prevL = ""
     private var prevR = ""
@@ -124,16 +132,19 @@ object ShizukuHelper {
     fun blockGestures(enable: Boolean): String {
         val kL = "back_gesture_inset_scale_left"
         val kR = "back_gesture_inset_scale_right"
+
         if (enable) {
             if (!gBlocked) {
                 prevL = runCommand("settings get secure $kL").trim()
                 prevR = runCommand("settings get secure $kR").trim()
                 gBlocked = true
             }
+
             runCommand("settings put secure $kL 0; settings put secure $kR 0")
             val now = runCommand("settings get secure $kL").trim()
             return "sensibilidad de bordes en $now"
         }
+
         restoreKey(kL, prevL)
         restoreKey(kR, prevR)
         gBlocked = false
@@ -143,50 +154,85 @@ object ShizukuHelper {
     // ---- Grabación de pantalla ----
 
     fun isRecording(): Boolean {
-        return runCommand("pidof screenrecord")
-            .trim()
-            .let { it.isNotEmpty() && !it.startsWith("Error:") }
+        val out = runCommand("pidof screenrecord 2>/dev/null").trim()
+        return Regex("""\b\d+\b""").containsMatchIn(out)
     }
 
     // Guarda segmentos de hasta 3 minutos en Películas/GameTurbo.
     // Solo inicia cuando recibe enable = true.
     fun recordScreen(enable: Boolean): String {
         val flag = "/data/local/tmp/gt_rec"
+        val pidFile = "/data/local/tmp/gt_rec.pid"
+        val folder = "/sdcard/Movies/GameTurbo"
+        val log = "$folder/record.log"
+
+        if (!isReady()) {
+            return "Shizuku no está conectado o autorizado"
+        }
 
         if (enable) {
             if (isRecording()) {
-                return "ya hay una grabación activa"
+                return "Ya hay una grabación activa"
             }
 
-            // Limpia una marca anterior antes de iniciar.
-            runCommand("rm -f $flag")
+            val check = runCommand("command -v screenrecord 2>&1").trim()
+
+            if (check.isEmpty() || check.startsWith("Error:")) {
+                return "No se encontró screenrecord: $check"
+            }
 
             runCommand(
-                "mkdir -p /sdcard/Movies/GameTurbo; " +
+                "mkdir -p $folder; " +
+                    "rm -f $flag $pidFile; " +
                     "touch $flag; " +
-                    "nohup sh -c 'while [ -f /data/local/tmp/gt_rec ]; do " +
-                    "screenrecord --bit-rate 8000000 --time-limit 180 " +
-                    "/sdcard/Movies/GameTurbo/rec_\\$(date +%Y%m%d_%H%M%S).mp4; " +
-                    "done' >/dev/null 2>&1 </dev/null &"
+                    "echo '' > $log"
             )
 
-            Thread.sleep(2000)
+            val script =
+                "while [ -f $flag ]; do " +
+                    "screenrecord --bit-rate 8000000 --time-limit 180 " +
+                    "$folder/rec_\\$(date +%Y%m%d_%H%M%S).mp4 & " +
+                    "child=\\$!; " +
+                    "echo \\$child > $pidFile; " +
+                    "wait \\$child; " +
+                    "result=\\$?; " +
+                    "rm -f $pidFile; " +
+                    "if [ \\$result -ne 0 ]; then " +
+                    "echo Error:\\$result >> $log; break; fi; " +
+                    "sleep 1; " +
+                    "done"
 
-            return if (isRecording()) {
-                "grabando (partes de 3 min)"
+            runCommand(
+                "nohup sh -c '$script' " +
+                    "</dev/null >/dev/null 2>&1 &"
+            )
+
+            Thread.sleep(2500)
+
+            if (isRecording()) {
+                return "Grabando correctamente (segmentos de 3 minutos)"
+            }
+
+            val error = runCommand("tail -n 8 $log 2>&1").trim()
+
+            runCommand("rm -f $flag $pidFile")
+
+            return if (error.isNotEmpty()) {
+                "Error al grabar: $error"
             } else {
-                runCommand("rm -f $flag")
-                "no se pudo iniciar la grabación"
+                "No se pudo iniciar. Revisa los permisos de grabación."
             }
         }
 
         runCommand(
             "rm -f $flag; " +
-                "pkill -2 screenrecord; " +
-                "sleep 2"
+                "if [ -s $pidFile ]; then " +
+                "kill -2 \$(cat $pidFile) 2>/dev/null; fi; " +
+                "sleep 2; " +
+                "rm -f $pidFile"
         )
 
-        return "grabación detenida"
+        return "Grabación detenida"
     }
 
     // ---- Toques simulados para Edit Keymap ----
@@ -226,6 +272,7 @@ object ShizukuHelper {
     private fun initTouch() {
         if (tTried) return
         tTried = true
+
         var dev = ""
         var maxX = 0
         var maxY = 0
@@ -251,6 +298,7 @@ object ShizukuHelper {
 
         for (raw in runCommand("getevent -p").lines()) {
             val l = raw.trim()
+
             if (l.startsWith("add device")) {
                 commit()
                 dev = l.substringAfter(": ").trim()
@@ -280,6 +328,7 @@ object ShizukuHelper {
                 }
             }
         }
+
         commit()
     }
 
@@ -289,12 +338,15 @@ object ShizukuHelper {
         sb.append("\\").append(String.format("%03o", (type shr 8) and 0xFF))
         sb.append("\\").append(String.format("%03o", code and 0xFF))
         sb.append("\\").append(String.format("%03o", (code shr 8) and 0xFF))
-        for (i in 0 until 4) sb.append("\\").append(String.format("%03o", (value shr (8 * i)) and 0xFF))
+        for (i in 0 until 4) {
+            sb.append("\\").append(String.format("%03o", (value shr (8 * i)) and 0xFF))
+        }
     }
 
     fun rawTap(sx: Int, sy: Int, ms: Int, w: Int, h: Int, rot: Int): Boolean {
         initTouch()
         if (!tReady) return false
+
         val land = rot == 1 || rot == 3
         val wn = if (land) h else w
         val hn = if (land) w else h
@@ -346,15 +398,18 @@ object ShizukuHelper {
             tReady = false
             return false
         }
+
         return true
     }
 
     fun rawRelease() {
         if (!tReady) return
+
         val up = StringBuilder()
         ev(up, 3, 47, minOf(tSlot, 9))
         ev(up, 3, 57, -1)
         ev(up, 0, 0, 0)
+
         runCommand("( printf '$up' > $tDev ) 2>&1")
     }
 
@@ -376,8 +431,13 @@ object ShizukuHelper {
                     if (x < 0) brightBusy = false else pendingBright = -1
                     x
                 }
+
                 if (b < 0) return@Thread
-                runCommand("settings put system screen_brightness_mode 0; settings put system screen_brightness $b")
+
+                runCommand(
+                    "settings put system screen_brightness_mode 0; " +
+                        "settings put system screen_brightness $b"
+                )
             }
         }.start()
     }
@@ -397,14 +457,13 @@ object ShizukuHelper {
     }
 
     // ---- Medición de CPU y FPS ----
-
     private val knownGames = listOf("com.dts.freefiremax", "com.dts.freefireth")
-
     private var users = 0
 
     fun startStats() {
         users++
         if (running) return
+
         running = true
         val gen = ++generation
         lastTotal = 0L
@@ -417,13 +476,27 @@ object ShizukuHelper {
         Thread {
             while (running && gen == generation) {
                 if (isReady()) {
-                    try { cpu = readCpu() } catch (e: Exception) { cpu = "--" }
-                    try { maybeFindLayer() } catch (e: Exception) { }
-                    try { fps = readFps() } catch (e: Exception) { fps = "--" }
+                    try {
+                        cpu = readCpu()
+                    } catch (e: Exception) {
+                        cpu = "--"
+                    }
+
+                    try {
+                        maybeFindLayer()
+                    } catch (e: Exception) {
+                    }
+
+                    try {
+                        fps = readFps()
+                    } catch (e: Exception) {
+                        fps = "--"
+                    }
                 } else {
                     cpu = "--"
                     fps = "--"
                 }
+
                 Thread.sleep(1000)
             }
         }.start()
@@ -438,18 +511,22 @@ object ShizukuHelper {
         val line = runCommand("head -n1 /proc/stat").trim()
         val p = line.split(Regex("\\s+"))
         if (p.size < 8 || p[0] != "cpu") return "--"
+
         val v = p.drop(1).mapNotNull { it.toLongOrNull() }
         if (v.size < 7) return "--"
+
         val idle = v[3] + v[4]
         val total = v.take(8).sum()
         val dTotal = total - lastTotal
         val dIdle = idle - lastIdle
+
         val result = if (lastTotal > 0L && dTotal > 0L && dIdle >= 0L) {
             (100.0 * (dTotal - dIdle).coerceAtLeast(0L).toDouble() / dTotal.toDouble())
                 .toInt().coerceIn(0, 100).toString()
         } else {
             "--"
         }
+
         lastTotal = total
         lastIdle = idle
         return result
@@ -482,9 +559,11 @@ object ShizukuHelper {
             .toList()
 
         if (ordered.size < 2) return null
+
         val newest = ordered.last()
         val window = ordered.filter { it > newest - 1_000_000_000L }
         if (window.size < 2) return null
+
         val span = window.last() - window.first()
         if (span <= 0L) return null
 
@@ -498,7 +577,8 @@ object ShizukuHelper {
             .map { it.trim() }
             .filter {
                 it.isNotEmpty() && !it.contains("'") &&
-                    !it.startsWith("Background for") && !it.startsWith("Bounds for")
+                    !it.startsWith("Background for") &&
+                    !it.startsWith("Bounds for")
             }
 
         var cands = all.filter { l -> knownGames.any { l.contains(it) } }
@@ -529,18 +609,24 @@ object ShizukuHelper {
         for ((name, times) in data) {
             val newest = times.maxOrNull() ?: continue
             if (newest < newestAll - 2_000_000_000L) continue
+
             val f = fpsOf(times) ?: continue
             if (f > bestFps) {
                 bestFps = f
                 best = name
             }
         }
+
         return best
     }
 
     private fun maybeFindLayer() {
         val now = System.currentTimeMillis()
-        val due = if (layerName == null) now - lastFind > 2000L else now - lastFind > 15000L
+        val due = if (layerName == null) {
+            now - lastFind > 2000L
+        } else {
+            now - lastFind > 15000L
+        }
 
         if (due) {
             lastFind = now
@@ -557,6 +643,7 @@ object ShizukuHelper {
             lastFind = 0L
             return "--"
         }
+
         return f.toString()
     }
 }
