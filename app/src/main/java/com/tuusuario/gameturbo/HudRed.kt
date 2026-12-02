@@ -516,55 +516,49 @@ class HudGauges(context: Context, private val s: Float) : View(context) {
     }
 }
 
-// Banner derecho con acabado holográfico.
+// Banner derecho: imagen de fondo y texto encima.
 class HudBanner(context: Context, private val s: Float) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
 
     override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
         val c = canvas
         c.save()
         c.scale(s, s)
 
-        p.style = Paint.Style.FILL
+        // Sombra para mejorar la lectura del texto.
         p.shader = LinearGradient(
-            0f, 0f, 0f, 190f,
+            0f, 0f, 310f, 0f,
             intArrayOf(
-                Color.parseColor("#FF344667"),
-                Color.parseColor("#FF111A32")
+                Color.parseColor("#F510192F"),
+                Color.parseColor("#E510192F"),
+                Color.parseColor("#0010192F")
             ),
             null,
             Shader.TileMode.CLAMP
         )
-        c.drawRoundRect(RectF(0f, 0f, 500f, 190f), 16f, 16f, p)
+        p.style = Paint.Style.FILL
+        c.drawRoundRect(RectF(0f, 0f, 310f, 190f), 16f, 16f, p)
         p.shader = null
 
-        path.reset()
-        path.moveTo(0f, 0f)
-        path.lineTo(125f, 0f)
-        path.lineTo(65f, 120f)
-        path.lineTo(0f, 120f)
-        path.close()
-
-        p.color = Color.parseColor("#663D4E8D")
-        c.drawPath(path, p)
-
+        // Borde del banner.
         p.style = Paint.Style.STROKE
         p.strokeWidth = 5f
         p.color = HBlue
-        c.drawRoundRect(RectF(0f, 0f, 500f, 190f), 16f, 16f, p)
+        c.drawRoundRect(RectF(2f, 2f, 498f, 188f), 16f, 16f, p)
 
+        // Texto único.
         p.style = Paint.Style.FILL
         p.textAlign = Paint.Align.LEFT
         p.typeface = Typeface.DEFAULT_BOLD
         p.textSize = 37f
         p.color = HBlue
-        c.drawText("GAME PLAY", 35f, 120f, p)
+        c.drawText("GAME PLAY", 35f, 105f, p)
 
         p.textSize = 29f
         p.color = HWhite
-        c.drawText("PLAY", 40f, 155f, p)
-        c.drawText("HARDER", 40f, 184f, p)
+        c.drawText("PLAY HARDER", 40f, 145f, p)
 
         c.restore()
     }
@@ -771,17 +765,21 @@ class HudRed(private val ctx: Context, private val s: Float) {
             850f, 565f, 155f, 75f
         )
 
-        // Banner derecho.
-        at(root, HudBanner(ctx, s), 1335f, 265f, 455f, 190f)
-
-        // Personaje: gameplay_personaje_banner.png
+        // Imagen del personaje cubriendo todo el rectángulo.
         at(
             root,
             art(
                 R.drawable.gameplay_personaje_banner,
-                ImageView.ScaleType.FIT_CENTER
+                ImageView.ScaleType.CENTER_CROP
             ),
-            1600f, 265f, 170f, 155f
+            1335f, 265f, 455f, 190f
+        )
+
+        // Texto y borde encima de la imagen.
+        at(
+            root,
+            HudBanner(ctx, s),
+            1335f, 265f, 455f, 190f
         )
 
         items["Grabar"]?.let {
