@@ -786,10 +786,11 @@ class HudRed(private val ctx: Context, private val s: Float) {
         // Panel derecho.
         at(root, HudBanner(ctx, s), 1335f, 265f, 455f, 190f)
 
+        // Nuevo personaje usando la imagen subida a drawable.
         at(
             root,
             art(
-                R.drawable.gameplay_character,
+                R.drawable.gameplay_banner,
                 ImageView.ScaleType.FIT_CENTER
             ),
             1600f, 265f, 170f, 155f
