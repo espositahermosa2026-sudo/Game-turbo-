@@ -1,3 +1,4 @@
+
 package com.tuusuario.gameturbo
 
 import android.content.pm.PackageManager
@@ -107,7 +108,7 @@ object ShizukuHelper {
         return "${pkgs.size} apps cerradas"
     }
 
-    // Bloquea el gesto de regresar de los bordes izquierdo y derecho (deja la sensibilidad en 0)
+    // Bloquea el gesto de regresar de los bordes izquierdo y derecho
     private var gBlocked = false
     private var prevL = ""
     private var prevR = ""
@@ -139,20 +140,47 @@ object ShizukuHelper {
         return "sensibilidad de bordes restaurada"
     }
 
-    // Graba la pantalla en partes de 3 minutos en Películas/GameTurbo (sin audio)
+    // ---- Grabación de pantalla ----
+    // Solo inicia cuando recibe enable = true.
+    // Guarda segmentos de hasta 3 minutos en Películas/GameTurbo.
     fun recordScreen(enable: Boolean): String {
         val flag = "/data/local/tmp/gt_rec"
+
         if (enable) {
+            val existing = runCommand("pidof screenrecord").trim()
+
+            if (existing.isNotEmpty()) {
+                return "ya hay una grabación activa"
+            }
+
             runCommand(
-                "rm -f $flag; pkill -2 screenrecord; sleep 1; mkdir -p /sdcard/Movies/GameTurbo; touch $flag; " +
-                    "nohup sh -c 'while [ -f $flag ]; do screenrecord --bit-rate 8000000 --time-limit 180 " +
-                    "/sdcard/Movies/GameTurbo/rec_\$(date +%Y%m%d_%H%M%S).mp4; done' > /dev/null 2>&1 &"
+                "mkdir -p /sdcard/Movies/GameTurbo; " +
+                    "touch $flag; " +
+                    "nohup sh -c 'while [ -f /data/local/tmp/gt_rec ]; do " +
+                    "screenrecord --bit-rate 8000000 --time-limit 180 " +
+                    "/sdcard/Movies/GameTurbo/rec_\\$(date +%Y%m%d_%H%M%S).mp4; " +
+                    "done' >/dev/null 2>&1 </dev/null &"
             )
-            val pid = runCommand("sleep 2; pidof screenrecord").trim()
-            return if (pid.isEmpty()) "no se pudo iniciar la grabación" else "grabando (partes de 3 min)"
+
+            Thread.sleep(2000)
+
+            val pid = runCommand("pidof screenrecord").trim()
+
+            return if (pid.isNotEmpty()) {
+                "grabando (partes de 3 min)"
+            } else {
+                runCommand("rm -f $flag")
+                "no se pudo iniciar la grabación"
+            }
         }
-        runCommand("rm -f $flag; pkill -2 screenrecord || kill -2 \$(pidof screenrecord); sleep 2")
-        return "guardado en Películas/GameTurbo"
+
+        runCommand(
+            "rm -f $flag; " +
+                "pkill -2 screenrecord; " +
+                "sleep 2"
+        )
+
+        return "grabación detenida"
     }
 
     // ---- Toques simulados para Edit Keymap ----
@@ -178,7 +206,7 @@ object ShizukuHelper {
         }
     }
 
-    // ---- Toque multitáctil: escribe en el dispositivo de la pantalla táctil como un dedo más ----
+    // ---- Toque multitáctil ----
     private var tDev = ""
     private var tMaxX = 0
     private var tMaxY = 0
@@ -200,6 +228,7 @@ object ShizukuHelper {
         var press = false
         var direct = false
         var hasX = false
+
         fun commit() {
             if (hasX && direct && dev.isNotEmpty() && !tReady) {
                 tDev = dev
@@ -211,7 +240,9 @@ object ShizukuHelper {
                 tReady = true
             }
         }
+
         val axis = Regex("""^(?:ABS \(0003\):\s*)?([0-9a-fA-F]{4})\s*:\s*value.*?max (\d+)""")
+
         for (raw in runCommand("getevent -p").lines()) {
             val l = raw.trim()
             if (l.startsWith("add device")) {
@@ -246,7 +277,6 @@ object ShizukuHelper {
         commit()
     }
 
-    // Arma un evento de entrada (24 bytes) como secuencia de escapes para printf
     private fun ev(sb: StringBuilder, type: Int, code: Int, value: Int) {
         for (i in 0 until 16) sb.append("\\000")
         sb.append("\\").append(String.format("%03o", type and 0xFF))
@@ -256,8 +286,6 @@ object ShizukuHelper {
         for (i in 0 until 4) sb.append("\\").append(String.format("%03o", (value shr (8 * i)) and 0xFF))
     }
 
-    // Toca en (sx, sy) de la pantalla sin cortar los dedos que ya estén tocando. Devuelve false si no se pudo.
-    // Cada paso (apretar y soltar) se escribe completo de un solo golpe para que no se mezcle con los dedos reales.
     fun rawTap(sx: Int, sy: Int, ms: Int, w: Int, h: Int, rot: Int): Boolean {
         initTouch()
         if (!tReady) return false
@@ -266,6 +294,7 @@ object ShizukuHelper {
         val hn = if (land) w else h
         val nx: Int
         val ny: Int
+
         when (rot) {
             1 -> {
                 nx = wn - 1 - sy
@@ -284,10 +313,12 @@ object ShizukuHelper {
                 ny = sy
             }
         }
+
         val rx = (nx.toLong() * (tMaxX + 1) / wn).toInt().coerceIn(0, tMaxX)
         val ry = (ny.toLong() * (tMaxY + 1) / hn).toInt().coerceIn(0, tMaxY)
         val slot = minOf(tSlot, 9)
         tid = if (tid > 60000) 2000 else tid + 1
+
         val down = StringBuilder()
         ev(down, 3, 47, slot)
         ev(down, 3, 57, tid)
@@ -296,12 +327,15 @@ object ShizukuHelper {
         if (tMajor) ev(down, 3, 48, 6)
         if (tPress) ev(down, 3, 58, 60)
         ev(down, 0, 0, 0)
+
         val up = StringBuilder()
         ev(up, 3, 47, slot)
         ev(up, 3, 57, -1)
         ev(up, 0, 0, 0)
+
         val sec = String.format(java.util.Locale.US, "%.3f", ms / 1000.0)
         val out = runCommand("( printf '$down' > $tDev; sleep $sec; printf '$up' > $tDev ) 2>&1")
+
         if (out.isNotBlank()) {
             tReady = false
             return false
@@ -328,6 +362,7 @@ object ShizukuHelper {
             if (brightBusy) return
             brightBusy = true
         }
+
         Thread {
             while (true) {
                 val b = synchronized(lock) {
@@ -372,6 +407,7 @@ object ShizukuHelper {
         lastFind = 0L
         cpu = "--"
         fps = "--"
+
         Thread {
             while (running && gen == generation) {
                 if (isReady()) {
@@ -398,8 +434,6 @@ object ShizukuHelper {
         if (p.size < 8 || p[0] != "cpu") return "--"
         val v = p.drop(1).mapNotNull { it.toLongOrNull() }
         if (v.size < 7) return "--"
-        // /proc/stat: idle + iowait cuentan como tiempo no ocupado.
-        // Se usa la diferencia entre dos muestras consecutivas del sistema.
         val idle = v[3] + v[4]
         val total = v.take(8).sum()
         val dTotal = total - lastTotal
@@ -435,24 +469,23 @@ object ShizukuHelper {
     }
 
     private fun fpsOf(times: List<Long>): Int? {
-        // SurfaceFlinger puede devolver timestamps repetidos o fuera de orden.
-        // Contamos solo marcas válidas y distintas dentro del segundo más reciente.
         val ordered = times.asSequence()
             .filter { it > 0L }
             .distinct()
             .sorted()
             .toList()
+
         if (ordered.size < 2) return null
         val newest = ordered.last()
         val window = ordered.filter { it > newest - 1_000_000_000L }
         if (window.size < 2) return null
         val span = window.last() - window.first()
         if (span <= 0L) return null
+
         return (((window.size - 1) * 1_000_000_000.0) / span)
             .toInt().coerceIn(1, 240)
     }
 
-    // Busca la capa del juego que dibuja más cuadros por segundo (solo 2 comandos en total)
     private fun findBestLayer(): String? {
         val all = runCommand("dumpsys SurfaceFlinger --list")
             .split("\n")
@@ -461,24 +494,32 @@ object ShizukuHelper {
                 it.isNotEmpty() && !it.contains("'") &&
                     !it.startsWith("Background for") && !it.startsWith("Bounds for")
             }
+
         var cands = all.filter { l -> knownGames.any { l.contains(it) } }
+
         if (cands.isEmpty()) {
             val pkg = foregroundPackage() ?: return null
             cands = all.filter { it.contains(pkg) }
         }
+
         if (cands.isEmpty()) return null
+
         val cmd = cands.joinToString("; ") {
             "echo '@@" + it + "'; dumpsys SurfaceFlinger --latency '" + it + "'"
         }
+
         val data = runCommand(cmd).split("@@").drop(1).mapNotNull { block ->
             val lines = block.split("\n")
             val times = parseTimes(lines.drop(2))
             if (times.size >= 5) lines[0].trim() to times else null
         }
+
         if (data.isEmpty()) return null
+
         val newestAll = data.maxOf { it.second.maxOrNull() ?: 0L }
         var best: String? = null
         var bestFps = -1
+
         for ((name, times) in data) {
             val newest = times.maxOrNull() ?: continue
             if (newest < newestAll - 2_000_000_000L) continue
@@ -494,6 +535,7 @@ object ShizukuHelper {
     private fun maybeFindLayer() {
         val now = System.currentTimeMillis()
         val due = if (layerName == null) now - lastFind > 2000L else now - lastFind > 15000L
+
         if (due) {
             lastFind = now
             findBestLayer()?.let { layerName = it }
@@ -503,6 +545,7 @@ object ShizukuHelper {
     private fun readFps(): String {
         val name = layerName ?: return "--"
         val f = fpsOf(latencyTimes(name))
+
         if (f == null) {
             layerName = null
             lastFind = 0L
