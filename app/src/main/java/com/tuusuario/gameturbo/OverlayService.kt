@@ -147,8 +147,8 @@ class OverlayService : Service() {
     /**
      * Barra flotante:
      * - Lejos de las orillas: círculo G.
-     * - Cerca de una orilla: línea roja más corta.
-     * - La línea queda alineada con el borde de la pantalla.
+     * - Cerca de una orilla: línea roja corta.
+     * - La línea se alinea al borde de la pantalla.
      * - Tocar abre/cierra el panel sin cambiar la forma.
      */
     private fun showBubble() {
@@ -157,8 +157,6 @@ class OverlayService : Service() {
         val bubbleSize = dp(BUBBLE_SIZE_DP)
         val lineWidth = dp(LINE_WIDTH_DP)
         val edgeDistance = dp(EDGE_DISTANCE_DP)
-
-        var isLine = false
 
         val container = FrameLayout(this).apply {
             setBackgroundColor(AColor.TRANSPARENT)
@@ -253,17 +251,20 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.LEFT
             x = 0
             y = dp(180)
+
+            // Permite dibujar el overlay en el área del recorte.
+            if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
 
         fun showCircle() {
-            isLine = false
             circle.visibility = View.VISIBLE
             line.visibility = View.GONE
         }
 
         fun showLine(side: Int) {
-            isLine = true
-
             circle.visibility = View.GONE
             line.visibility = View.VISIBLE
 
@@ -334,7 +335,8 @@ class OverlayService : Service() {
                             }
 
                             rightDistance <= edgeDistance -> {
-                                params.x = (screenW - touchWidth).coerceAtLeast(0)
+                                params.x =
+                                    (screenW - touchWidth).coerceAtLeast(0)
                                 showLine(1)
                             }
 
