@@ -1,3 +1,4 @@
+
 package com.tuusuario.gameturbo
 
 import android.app.ActivityManager
@@ -30,6 +31,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 
 class OverlayService : Service() {
+
     private lateinit var windowManager: WindowManager
     private var bubbleView: View? = null
     private var panelView: View? = null
@@ -43,11 +45,13 @@ class OverlayService : Service() {
     private var msgView: TextView? = null
 
     private val tealInt = AColor.parseColor("#FF102A")
-    private val grayText = AColor.parseColor("#FFFFFF")
+    private val grayText = AColor.WHITE
 
-    // La pestaña ya no es una línea de 4 dp: ahora es un botón visible.
-    private val BAR_WIDTH_DP = 46
-    private val BAR_HEIGHT_CM = 2.8f
+    private val BUBBLE_SIZE_DP = 56
+    private val TOUCH_WIDTH_DP = 56
+    private val TOUCH_HEIGHT_DP = 110
+    private val LINE_WIDTH_DP = 4
+    private val EDGE_DISTANCE_DP = 38
 
     private val toggleLabels = setOf(
         "Alto rend.",
@@ -59,6 +63,7 @@ class OverlayService : Service() {
         "Grabar",
         "Edit Keymap"
     )
+
     private val toggleStates = mutableMapOf<String, Boolean>()
     private val handler = Handler(Looper.getMainLooper())
     private var statsView: HudGauges? = null
@@ -72,16 +77,22 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
-        START_STICKY
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int = START_STICKY
 
     override fun onCreate() {
         super.onCreate()
+
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
         mira = MiraManager(this, windowManager)
         info = InfoManager(this, windowManager)
         km = KmManager(this, windowManager)
         apps = AppsManager(this, windowManager)
+
         showBubble()
 
         Thread {
@@ -118,7 +129,9 @@ class OverlayService : Service() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memoryInfo)
+
         val used = memoryInfo.totalMem - memoryInfo.availMem
+
         return ((used.toFloat() / memoryInfo.totalMem.toFloat()) * 100).toInt()
     }
 
@@ -132,26 +145,37 @@ class OverlayService : Service() {
     }
 
     /**
-     * Pestaña flotante visible. Se puede arrastrar vertical y horizontalmente;
-     * un toque sin arrastre abre o cierra el HUD.
+     * Barra flotante:
+     * - Lejos de las orillas: círculo G.
+     * - Cerca de una orilla: línea fina.
+     * - Tocar cualquiera de las dos formas abre/cierra el panel.
+     * - La forma solo cambia al arrastrar.
      */
     private fun showBubble() {
-        val bubbleWidth = dp(BAR_WIDTH_DP)
-        val bubbleHeight = cmToPx(BAR_HEIGHT_CM)
+        val touchWidth = dp(TOUCH_WIDTH_DP)
+        val touchHeight = dp(TOUCH_HEIGHT_DP)
+        val bubbleSize = dp(BUBBLE_SIZE_DP)
+        val lineWidth = dp(LINE_WIDTH_DP)
+        val edgeDistance = dp(EDGE_DISTANCE_DP)
+
+        var lineSide = -1
+        var isLine = false
 
         val container = FrameLayout(this).apply {
+            setBackgroundColor(AColor.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
+        }
+
+        val circle = FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(17).toFloat()
+                shape = GradientDrawable.OVAL
                 setColor(AColor.parseColor("#E9101016"))
                 setStroke(dp(2), tealInt)
             }
             elevation = dp(10).toFloat()
-            clipToOutline = true
-            contentDescription = "Abrir panel GAME PLAY"
         }
 
-        // Emblema provisional visible; se puede sustituir luego por el dragón.
         val logo = TextView(this).apply {
             text = "G"
             gravity = Gravity.CENTER
@@ -172,14 +196,15 @@ class OverlayService : Service() {
             }
         }
 
-        container.addView(
+        circle.addView(
             logo,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
-        container.addView(
+
+        circle.addView(
             accent,
             FrameLayout.LayoutParams(
                 dp(22),
@@ -190,9 +215,37 @@ class OverlayService : Service() {
             }
         )
 
+        val line = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = lineWidth / 2f
+                setColor(tealInt)
+            }
+            elevation = dp(10).toFloat()
+            visibility = View.GONE
+        }
+
+        container.addView(
+            circle,
+            FrameLayout.LayoutParams(
+                bubbleSize,
+                bubbleSize,
+                Gravity.CENTER
+            )
+        )
+
+        container.addView(
+            line,
+            FrameLayout.LayoutParams(
+                lineWidth,
+                touchHeight,
+                Gravity.START or Gravity.CENTER_VERTICAL
+            )
+        )
+
         val params = WindowManager.LayoutParams(
-            bubbleWidth,
-            bubbleHeight,
+            touchWidth,
+            touchHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
@@ -200,6 +253,30 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = 0
             y = dp(180)
+        }
+
+        fun showCircle() {
+            isLine = false
+            circle.visibility = View.VISIBLE
+            line.visibility = View.GONE
+        }
+
+        fun showLine(side: Int) {
+            isLine = true
+            lineSide = side
+
+            circle.visibility = View.GONE
+            line.visibility = View.VISIBLE
+
+            val lineParams = line.layoutParams as FrameLayout.LayoutParams
+            lineParams.width = lineWidth
+            lineParams.height = touchHeight
+            lineParams.gravity = if (side < 0) {
+                Gravity.START or Gravity.CENTER_VERTICAL
+            } else {
+                Gravity.END or Gravity.CENTER_VERTICAL
+            }
+            line.layoutParams = lineParams
         }
 
         var initialX = 0
@@ -210,6 +287,7 @@ class OverlayService : Service() {
 
         container.setOnTouchListener { _, event ->
             when (event.action) {
+
                 MotionEvent.ACTION_DOWN -> {
                     initialX = params.x
                     initialY = params.y
@@ -223,7 +301,8 @@ class OverlayService : Service() {
                     val dx = event.rawX - touchX
                     val dy = event.rawY - touchY
 
-                    if (kotlin.math.abs(dx) > dp(5) ||
+                    if (
+                        kotlin.math.abs(dx) > dp(5) ||
                         kotlin.math.abs(dy) > dp(5)
                     ) {
                         moved = true
@@ -231,25 +310,89 @@ class OverlayService : Service() {
 
                     if (moved) {
                         val (screenW, screenH) = screenSize()
-                        params.x = (initialX + dx.toInt())
-                            .coerceIn(0, (screenW - bubbleWidth).coerceAtLeast(0))
+
+                        val proposedX = (initialX + dx.toInt())
+                            .coerceIn(
+                                0,
+                                (screenW - touchWidth).coerceAtLeast(0)
+                            )
+
                         params.y = (initialY + dy.toInt())
-                            .coerceIn(0, (screenH - bubbleHeight).coerceAtLeast(0))
+                            .coerceIn(
+                                0,
+                                (screenH - touchHeight).coerceAtLeast(0)
+                            )
+
+                        val leftDistance = proposedX
+                        val rightDistance = screenW - (proposedX + touchWidth)
+
+                        when {
+                            leftDistance <= edgeDistance -> {
+                                params.x = 0
+                                showLine(-1)
+                            }
+
+                            rightDistance <= edgeDistance -> {
+                                params.x = (screenW - touchWidth).coerceAtLeast(0)
+                                showLine(1)
+                            }
+
+                            else -> {
+                                params.x = proposedX
+                                showCircle()
+                            }
+                        }
+
                         try {
                             windowManager.updateViewLayout(container, params)
                         } catch (_: Exception) {
-                            // La vista pudo haberse retirado al mismo tiempo.
                         }
                     }
+
                     true
                 }
 
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) togglePanel()
+                    if (!moved) {
+                        // Tocar la línea o el círculo hace lo mismo.
+                        // No cambia la forma.
+                        togglePanel()
+                    } else {
+                        // La forma final depende de la distancia a la orilla.
+                        val (screenW, _) = screenSize()
+
+                        val leftDistance = params.x
+                        val rightDistance =
+                            screenW - (params.x + touchWidth)
+
+                        when {
+                            leftDistance <= edgeDistance -> {
+                                params.x = 0
+                                showLine(-1)
+                            }
+
+                            rightDistance <= edgeDistance -> {
+                                params.x =
+                                    (screenW - touchWidth).coerceAtLeast(0)
+                                showLine(1)
+                            }
+
+                            else -> {
+                                showCircle()
+                            }
+                        }
+
+                        try {
+                            windowManager.updateViewLayout(container, params)
+                        } catch (_: Exception) {
+                        }
+                    }
+
                     true
                 }
 
                 MotionEvent.ACTION_CANCEL -> true
+
                 else -> false
             }
         }
@@ -262,14 +405,17 @@ class OverlayService : Service() {
         if (panelVisible) {
             handler.removeCallbacks(statsRunnable)
             ShizukuHelper.stopStats()
+
             msgView = null
             statsView = null
+
             panelView?.let {
                 try {
                     windowManager.removeView(it)
                 } catch (_: Exception) {
                 }
             }
+
             panelView = null
             panelVisible = false
         } else {
@@ -280,7 +426,10 @@ class OverlayService : Service() {
         }
     }
 
-    private fun runFunction(label: String, done: () -> Unit = {}) {
+    private fun runFunction(
+        label: String,
+        done: () -> Unit = {}
+    ) {
         val newState = !(toggleStates[label] ?: false)
         toggleStates[label] = newState
 
@@ -288,11 +437,13 @@ class OverlayService : Service() {
             mira?.setVisible(newState)
             return
         }
+
         if (label == "Apps flotantes") {
             if (panelVisible) togglePanel()
             apps?.show()
             return
         }
+
         if (label == "Edit Keymap") {
             km?.setVisible(newState)
             msgView?.text = if (newState) {
@@ -302,28 +453,35 @@ class OverlayService : Service() {
             }
             return
         }
+
         if (label == "Info real") {
             info?.setVisible(newState)
             return
         }
+
         if (label == "Bloq. gestos") {
             setBackBlock(newState)
+
             msgView?.text = if (newState) {
                 "Bloq. gestos: gesto de regresar bloqueado"
             } else {
                 "Bloq. gestos: desactivado"
             }
+
             if (newState) Thread {
                 ShizukuHelper.blockGestures(false)
             }.start()
+
             return
         }
+
         if (label == "Girar pantalla") {
             setRotation(newState)
             return
         }
 
         msgView?.text = "$label..."
+
         Thread {
             val msg: String? = when (label) {
                 "Limpiador de RAM" -> ShizukuHelper.cleanRam()
@@ -332,6 +490,7 @@ class OverlayService : Service() {
                 "Grabar" -> ShizukuHelper.recordScreen(newState)
                 else -> null
             }
+
             if (msg != null) handler.post {
                 msgView?.text = "$label: $msg"
                 done()
@@ -342,6 +501,7 @@ class OverlayService : Service() {
     private fun setBackBlock(on: Boolean) {
         if (on && backView == null) {
             val view = BackBlock(this)
+
             val params = WindowManager.LayoutParams(
                 1,
                 1,
@@ -351,11 +511,15 @@ class OverlayService : Service() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             )
+
             params.gravity = Gravity.TOP or Gravity.START
             backView = view
             windowManager.addView(view, params)
+
         } else if (!on) {
-            backView?.let { windowManager.removeView(it) }
+            backView?.let {
+                windowManager.removeView(it)
+            }
             backView = null
         }
     }
@@ -363,6 +527,7 @@ class OverlayService : Service() {
     private fun setRotation(on: Boolean) {
         if (on && rotView == null) {
             val view = View(this)
+
             val params = WindowManager.LayoutParams(
                 1,
                 1,
@@ -372,38 +537,55 @@ class OverlayService : Service() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             )
+
             params.gravity = Gravity.TOP or Gravity.START
+
             params.screenOrientation =
                 if (curRotation() == 1) {
                     ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
                 } else {
                     ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 }
+
             rotView = view
             windowManager.addView(view, params)
+
         } else if (!on) {
-            rotView?.let { windowManager.removeView(it) }
+            rotView?.let {
+                windowManager.removeView(it)
+            }
             rotView = null
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun curRotation(): Int = windowManager.defaultDisplay.rotation
+    private fun curRotation(): Int =
+        windowManager.defaultDisplay.rotation
 
-    private fun circleBg(active: Boolean, s: Float): GradientDrawable =
+    private fun circleBg(
+        active: Boolean,
+        s: Float
+    ): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.OVAL
+
             setColor(
                 if (active) AColor.parseColor("#FF102A")
                 else AColor.parseColor("#B315151C")
             )
+
             setStroke(
                 (3f * s).toInt().coerceAtLeast(1),
-                if (active) AColor.WHITE else AColor.parseColor("#FF102A")
+                if (active) AColor.WHITE
+                else AColor.parseColor("#FF102A")
             )
         }
 
-    private fun buildItem(iconRes: Int, label: String, s: Float): View {
+    private fun buildItem(
+        iconRes: Int,
+        label: String,
+        s: Float
+    ): View {
         val canToggle = label in toggleLabels
         val startActive = canToggle && (toggleStates[label] == true)
         val circleSize = (64f * s).toInt()
@@ -412,6 +594,7 @@ class OverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, (12f * s).toInt(), 0, 0)
+
             background = GradientDrawable().apply {
                 setColor(AColor.parseColor("#3315151C"))
                 setStroke(
@@ -435,11 +618,18 @@ class OverlayService : Service() {
             } else {
                 setImageResource(iconRes)
             }
-            setColorFilter(if (startActive) AColor.WHITE else tealInt)
+
+            setColorFilter(
+                if (startActive) AColor.WHITE else tealInt
+            )
         }
 
         val iconSize = (34f * s).toInt()
-        circle.addView(icon, LinearLayout.LayoutParams(iconSize, iconSize))
+
+        circle.addView(
+            icon,
+            LinearLayout.LayoutParams(iconSize, iconSize)
+        )
 
         val text = TextView(this).apply {
             this.text = label
@@ -449,7 +639,11 @@ class OverlayService : Service() {
             maxLines = 2
         }
 
-        item.addView(circle, LinearLayout.LayoutParams(circleSize, circleSize))
+        item.addView(
+            circle,
+            LinearLayout.LayoutParams(circleSize, circleSize)
+        )
+
         item.addView(
             text,
             LinearLayout.LayoutParams(
@@ -473,27 +667,42 @@ class OverlayService : Service() {
             if (canToggle) {
                 val active = toggleStates[label] == true
                 circle.background = circleBg(active, s)
-                icon.setColorFilter(if (active) AColor.WHITE else tealInt)
+                icon.setColorFilter(
+                    if (active) AColor.WHITE else tealInt
+                )
             } else if (label == "Limpiador de RAM") {
                 circle.background = circleBg(true, s)
                 icon.setColorFilter(AColor.WHITE)
             }
 
             if (label.endsWith("RAM")) {
-                handler.postDelayed({ refreshStats() }, 1500)
+                handler.postDelayed({
+                    refreshStats()
+                }, 1500)
             }
         }
 
-        if (label == "Crosshair Assistant" || label == "Edit Keymap") {
+        if (
+            label == "Crosshair Assistant" ||
+            label == "Edit Keymap"
+        ) {
             item.setOnLongClickListener {
                 toggleStates[label] = true
                 circle.background = circleBg(true, s)
                 icon.setColorFilter(AColor.WHITE)
+
                 if (panelVisible) togglePanel()
-                if (label == "Edit Keymap") km?.showEditor() else mira?.showMenu()
+
+                if (label == "Edit Keymap") {
+                    km?.showEditor()
+                } else {
+                    mira?.showMenu()
+                }
+
                 true
             }
         }
+
         return item
     }
 
@@ -515,6 +724,7 @@ class OverlayService : Service() {
             setColor(AColor.parseColor("#292932"))
             cornerRadius = thickness / 2f
         }
+
         val foreground = GradientDrawable().apply {
             setColor(tealInt)
             cornerRadius = thickness / 2f
@@ -523,7 +733,11 @@ class OverlayService : Service() {
         seekBar.progressDrawable = LayerDrawable(
             arrayOf(
                 background,
-                ClipDrawable(foreground, Gravity.START, ClipDrawable.HORIZONTAL)
+                ClipDrawable(
+                    foreground,
+                    Gravity.START,
+                    ClipDrawable.HORIZONTAL
+                )
             )
         ).apply {
             setId(0, android.R.id.background)
@@ -531,10 +745,12 @@ class OverlayService : Service() {
             setLayerInset(0, 0, inset, 0, inset)
             setLayerInset(1, 0, inset, 0, inset)
         }
+
         seekBar.thumb = GtDiamond(thumbSize, tealInt)
 
         seekBar.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
+
                 override fun onProgressChanged(
                     bar: SeekBar?,
                     progress: Int,
@@ -544,15 +760,20 @@ class OverlayService : Service() {
                 }
 
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
+
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             }
         )
+
         return seekBar
     }
 
     private fun showPanel() {
         val (screenW, screenH) = screenSize()
-        val s = minOf(screenW / 1882f, screenH / 836f) * 0.70f
+        val s = minOf(
+            screenW / 1882f,
+            screenH / 836f
+        ) * 0.70f
 
         val defs = listOf(
             -4 to "Edit Keymap",
@@ -568,6 +789,7 @@ class OverlayService : Service() {
         )
 
         val items = HashMap<String, View>()
+
         for ((icon, name) in defs) {
             items[name] = buildItem(icon, name, s)
         }
@@ -589,15 +811,23 @@ class OverlayService : Service() {
         val bright = redSeek(255, curBright, s) { value ->
             ShizukuHelper.setBrightness(value)
         }
+
         val vol = redSeek(maxVol, curVol, s) { value ->
             try {
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
+                audio.setStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    value,
+                    0
+                )
             } catch (_: Exception) {
             }
         }
 
         val hud = HudRed(this, s)
-        val root = hud.build(items, bright, vol) { togglePanel() }
+        val root = hud.build(items, bright, vol) {
+            togglePanel()
+        }
+
         statsView = hud.gauges
         msgView = hud.msg
 
@@ -610,6 +840,7 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
+
         params.gravity = Gravity.CENTER
 
         if (Build.VERSION.SDK_INT >= 28) {
@@ -623,25 +854,31 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+
         handler.removeCallbacks(statsRunnable)
         ShizukuHelper.stopStats()
+
         mira?.destroy()
         info?.destroy()
         km?.destroy()
         apps?.destroy()
+
         setBackBlock(false)
+
         rotView?.let {
             try {
                 windowManager.removeView(it)
             } catch (_: Exception) {
             }
         }
+
         bubbleView?.let {
             try {
                 windowManager.removeView(it)
             } catch (_: Exception) {
             }
         }
+
         if (panelVisible) {
             panelView?.let {
                 try {
