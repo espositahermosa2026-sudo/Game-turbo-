@@ -676,6 +676,24 @@ class HudRed(private val ctx: Context, private val s: Float) {
         panel(root, 570f, 190f, 720f, 465f, 42f)
         panel(root, 1310f, 190f, 490f, 465f, 35f)
 
+        // Personaje como fondo de todo el panel RAM, FPS y CPU.
+        at(
+            root,
+            art(
+                R.drawable.gameplay_personaje_banner,
+                ImageView.ScaleType.CENTER_CROP
+            ),
+            580f, 195f, 700f, 455f
+        )
+
+        // Capa oscura para mantener visibles los medidores.
+        val gaugesOverlay = View(ctx).apply {
+            setBackgroundColor(Color.argb(135, 5, 9, 22))
+            isClickable = false
+            isFocusable = false
+        }
+        at(root, gaugesOverlay, 580f, 195f, 700f, 455f)
+
         plate(root, 120f, 65f, 420f, 105f, HBlue)
         at(root, glyph(0, HBlue), 155f, 85f, 65f, 65f)
 
@@ -765,7 +783,7 @@ class HudRed(private val ctx: Context, private val s: Float) {
             850f, 565f, 155f, 75f
         )
 
-        // Imagen del personaje cubriendo todo el rectángulo.
+        // Imagen del personaje cubriendo todo el rectángulo del banner.
         at(
             root,
             art(
