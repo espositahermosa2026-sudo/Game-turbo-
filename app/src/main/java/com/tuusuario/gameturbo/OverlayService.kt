@@ -49,7 +49,7 @@ class OverlayService : Service() {
 
     private val BUBBLE_SIZE_DP = 56
     private val TOUCH_WIDTH_DP = 56
-    private val TOUCH_HEIGHT_DP = 110
+    private val TOUCH_HEIGHT_DP = 78
     private val LINE_WIDTH_DP = 4
     private val EDGE_DISTANCE_DP = 38
 
@@ -147,9 +147,9 @@ class OverlayService : Service() {
     /**
      * Barra flotante:
      * - Lejos de las orillas: círculo G.
-     * - Cerca de una orilla: línea fina.
-     * - Tocar cualquiera de las dos formas abre/cierra el panel.
-     * - La forma solo cambia al arrastrar.
+     * - Cerca de una orilla: línea roja más corta.
+     * - La línea queda alineada con el borde de la pantalla.
+     * - Tocar abre/cierra el panel sin cambiar la forma.
      */
     private fun showBubble() {
         val touchWidth = dp(TOUCH_WIDTH_DP)
@@ -158,7 +158,6 @@ class OverlayService : Service() {
         val lineWidth = dp(LINE_WIDTH_DP)
         val edgeDistance = dp(EDGE_DISTANCE_DP)
 
-        var lineSide = -1
         var isLine = false
 
         val container = FrameLayout(this).apply {
@@ -239,7 +238,7 @@ class OverlayService : Service() {
             FrameLayout.LayoutParams(
                 lineWidth,
                 touchHeight,
-                Gravity.START or Gravity.CENTER_VERTICAL
+                Gravity.LEFT or Gravity.CENTER_VERTICAL
             )
         )
 
@@ -247,10 +246,11 @@ class OverlayService : Service() {
             touchWidth,
             touchHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.TOP or Gravity.LEFT
             x = 0
             y = dp(180)
         }
@@ -263,7 +263,6 @@ class OverlayService : Service() {
 
         fun showLine(side: Int) {
             isLine = true
-            lineSide = side
 
             circle.visibility = View.GONE
             line.visibility = View.VISIBLE
@@ -272,10 +271,12 @@ class OverlayService : Service() {
             lineParams.width = lineWidth
             lineParams.height = touchHeight
             lineParams.gravity = if (side < 0) {
-                Gravity.START or Gravity.CENTER_VERTICAL
+                Gravity.LEFT or Gravity.CENTER_VERTICAL
             } else {
-                Gravity.END or Gravity.CENTER_VERTICAL
+                Gravity.RIGHT or Gravity.CENTER_VERTICAL
             }
+            lineParams.leftMargin = 0
+            lineParams.rightMargin = 0
             line.layoutParams = lineParams
         }
 
@@ -354,11 +355,8 @@ class OverlayService : Service() {
 
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        // Tocar la línea o el círculo hace lo mismo.
-                        // No cambia la forma.
                         togglePanel()
                     } else {
-                        // La forma final depende de la distancia a la orilla.
                         val (screenW, _) = screenSize()
 
                         val leftDistance = params.x
