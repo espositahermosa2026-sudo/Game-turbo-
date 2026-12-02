@@ -1,3 +1,4 @@
+
 package com.tuusuario.gameturbo
 
 import android.content.Context
@@ -71,7 +72,6 @@ class HudPanel(private val cut: Float) : Drawable() {
         fill.style = Paint.Style.FILL
         c.drawPath(path, fill)
 
-        // Sombra inferior para dar profundidad.
         fill.shader = null
         fill.color = Color.parseColor("#99030712")
         c.save()
@@ -79,21 +79,18 @@ class HudPanel(private val cut: Float) : Drawable() {
         c.drawPath(path, fill)
         c.restore()
 
-        // Brillo exterior.
         glow.color = HBlue
         glow.style = Paint.Style.STROKE
         glow.strokeWidth = 12f
         glow.alpha = 35
         c.drawPath(path, glow)
 
-        // Borde principal.
         edge.color = HBlue
         edge.style = Paint.Style.STROKE
         edge.strokeWidth = 3.5f
         edge.alpha = 255
         c.drawPath(path, edge)
 
-        // Bisel interior morado.
         inner.color = HPurple
         inner.style = Paint.Style.STROKE
         inner.strokeWidth = 2f
@@ -103,14 +100,17 @@ class HudPanel(private val cut: Float) : Drawable() {
         c.drawPath(path, inner)
         c.restore()
 
-        // Reflejo superior.
         val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2f
             color = Color.WHITE
             alpha = 75
         }
-        c.drawLine(l + k + 8f, t + 3f, r - k * 1.5f - 8f, t + 3f, highlight)
+        c.drawLine(
+            l + k + 8f, t + 3f,
+            r - k * 1.5f - 8f, t + 3f,
+            highlight
+        )
 
         fill.shader = null
     }
@@ -165,30 +165,30 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         c.drawPath(path, p)
         p.shader = null
 
-        // Borde de luz exterior.
         p.style = Paint.Style.STROKE
         p.strokeWidth = 7f * s
         p.color = HBlue
         p.alpha = 35
         c.drawPath(path, p)
 
-        // Borde azul.
         p.strokeWidth = 2f * s
         p.alpha = 255
         p.color = HBlue
         c.drawPath(path, p)
 
-        // Bisel morado.
         p.strokeWidth = 1.2f * s
         p.color = HPurple
         p.alpha = 220
         c.drawLine(l + k, t + 5f * s, r - k, t + 5f * s, p)
 
-        // Reflejo superior.
         p.strokeWidth = 1f * s
         p.color = Color.WHITE
         p.alpha = 75
-        c.drawLine(l + k + 5f * s, t + 2f * s, r - k - 5f * s, t + 2f * s, p)
+        c.drawLine(
+            l + k + 5f * s, t + 2f * s,
+            r - k - 5f * s, t + 2f * s,
+            p
+        )
     }
 
     override fun setAlpha(alpha: Int) {}
@@ -455,29 +455,24 @@ class HudGauges(context: Context, private val s: Float) : View(context) {
             val cy = 220f
             oval.set(cx - 95f, cy - 95f, cx + 95f, cy + 95f)
 
-            // Sombra exterior.
             p.style = Paint.Style.STROKE
             p.strokeWidth = 25f
             p.strokeCap = Paint.Cap.ROUND
             p.color = Color.parseColor("#080B16")
             c.drawArc(oval, 135f, 270f, false, p)
 
-            // Aro base.
             p.strokeWidth = 15f
             p.color = Color.parseColor("#333D5C")
             c.drawArc(oval, 135f, 270f, false, p)
 
-            // Progreso iluminado.
             p.strokeWidth = 18f
             p.color = colors[i]
             c.drawArc(oval, 135f, 270f * values[i], false, p)
 
-            // Borde fino morado.
             p.strokeWidth = 3f
             p.color = HPurple
             c.drawArc(oval, 135f, 270f, false, p)
 
-            // Reflejo interior.
             oval.inset(12f, 12f)
             p.strokeWidth = 2f
             p.color = Color.WHITE
@@ -582,6 +577,7 @@ class HudRed(private val ctx: Context, private val s: Float) {
 
     private fun u(v: Float): Int = (v * s).toInt()
 
+    // Los elementos normales se colocan delante de los paneles.
     private fun at(
         root: FrameLayout,
         view: View,
@@ -594,9 +590,12 @@ class HudRed(private val ctx: Context, private val s: Float) {
         lp.gravity = Gravity.TOP or Gravity.START
         lp.leftMargin = u(x)
         lp.topMargin = u(y)
+
+        view.elevation = 24f * s
         root.addView(view, lp)
     }
 
+    // Paneles de fondo con elevación baja.
     private fun panel(
         root: FrameLayout,
         x: Float,
@@ -607,10 +606,11 @@ class HudRed(private val ctx: Context, private val s: Float) {
     ) {
         val v = View(ctx)
         v.background = HudPanel(cut * s)
-        v.elevation = 8f * s
         at(root, v, x, y, w, h)
+        v.elevation = 2f * s
     }
 
+    // Placas decorativas detrás de los textos.
     private fun plate(
         root: FrameLayout,
         x: Float,
@@ -621,8 +621,8 @@ class HudRed(private val ctx: Context, private val s: Float) {
     ) {
         val v = View(ctx)
         v.background = HudHex(color)
-        v.elevation = 12f * s
         at(root, v, x, y, w, h)
+        v.elevation = 4f * s
     }
 
     private fun text(
@@ -677,13 +677,17 @@ class HudRed(private val ctx: Context, private val s: Float) {
         root.clipChildren = false
         root.clipToPadding = false
 
-        at(root, HudOuterFrame(ctx, s), 0f, 0f, 1882f, 836f)
+        // Marco exterior siempre detrás del contenido.
+        val outerFrame = HudOuterFrame(ctx, s)
+        at(root, outerFrame, 0f, 0f, 1882f, 836f)
+        outerFrame.elevation = 0f
 
+        // Fondos principales.
         panel(root, 80f, 190f, 470f, 465f, 35f)
         panel(root, 570f, 190f, 720f, 465f, 42f)
         panel(root, 1310f, 190f, 490f, 465f, 35f)
 
-        // Encabezado izquierdo.
+        // Encabezado izquierdo: reloj.
         plate(root, 120f, 65f, 420f, 105f, HBlue)
         at(root, glyph(0, HBlue), 155f, 85f, 65f, 65f)
 
@@ -691,7 +695,10 @@ class HudRed(private val ctx: Context, private val s: Float) {
             format12Hour = "hh:mm a"
             format24Hour = "HH:mm"
             setTextColor(HWhite)
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 42f * s)
+            setTextSize(
+                android.util.TypedValue.COMPLEX_UNIT_PX,
+                42f * s
+            )
             typeface = Typeface.DEFAULT_BOLD
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -699,7 +706,7 @@ class HudRed(private val ctx: Context, private val s: Float) {
         }
         at(root, clock, 220f, 78f, 290f, 80f)
 
-        // Título central.
+        // Título central superior.
         plate(root, 765f, 35f, 365f, 125f, HPurple)
         at(
             root,
@@ -741,7 +748,7 @@ class HudRed(private val ctx: Context, private val s: Float) {
             1450f, 185f, 240f, 55f
         )
 
-        // Ocho controles con nombre visible. La novena casilla queda libre.
+        // Ocho controles con nombre visible.
         val grid = listOf(
             "Edit Keymap",
             "Girar pantalla",
@@ -764,11 +771,12 @@ class HudRed(private val ctx: Context, private val s: Float) {
             }
         }
 
-        // Medidores centrales.
+        // Medidores RAM, FPS y CPU.
         val gg = HudGauges(ctx, s)
         gauges = gg
         at(root, gg, 585f, 205f, 690f, 430f)
 
+        // Imagen decorativa central.
         at(
             root,
             art(R.drawable.gameplay_dragon),
@@ -787,25 +795,27 @@ class HudRed(private val ctx: Context, private val s: Float) {
             1600f, 265f, 170f, 155f
         )
 
+        // Botón Grabar.
         items["Grabar"]?.let {
             it.background = HudTileDrawable(s)
             it.elevation = 9f * s
             at(root, it, 1340f, 475f, 430f, 80f)
         }
 
+        // Botón Apps flotantes.
         items["Apps flotantes"]?.let {
             it.background = HudTileDrawable(s)
             it.elevation = 9f * s
             at(root, it, 1340f, 565f, 430f, 80f)
         }
 
-        // Barra inferior izquierda.
+        // Barra inferior de brillo.
         panel(root, 120f, 685f, 600f, 105f, 35f)
         at(root, glyph(0, HBlue), 155f, 705f, 65f, 65f)
         at(root, text("Brillo", 30f, HBlue), 245f, 695f, 130f, 40f)
         at(root, bright, 265f, 730f, 420f, 45f)
 
-        // Placa central inferior elevada.
+        // Placa central inferior.
         plate(root, 770f, 670f, 350f, 125f, HPurple)
         at(
             root,
@@ -813,7 +823,7 @@ class HudRed(private val ctx: Context, private val s: Float) {
             800f, 690f, 290f, 80f
         )
 
-        // Barra inferior derecha.
+        // Barra inferior de volumen.
         panel(root, 1160f, 685f, 600f, 105f, 35f)
         at(root, glyph(1, HPurple), 1195f, 705f, 70f, 65f)
         at(root, text("Volumen", 30f, HPurple), 1290f, 695f, 160f, 40f)
