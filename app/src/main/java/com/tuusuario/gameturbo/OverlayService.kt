@@ -44,7 +44,7 @@ class OverlayService : Service() {
     private var backView: View? = null
     private var msgView: TextView? = null
 
-    private val tealInt = AColor.parseColor("#FF102A")
+    private val tealInt = AColor.parseColor("#35E8FF")
     private val grayText = AColor.WHITE
 
     private val BUBBLE_SIZE_DP = 56
@@ -132,7 +132,9 @@ class OverlayService : Service() {
 
         val used = memoryInfo.totalMem - memoryInfo.availMem
 
-        return ((used.toFloat() / memoryInfo.totalMem.toFloat()) * 100).toInt()
+        return (
+            (used.toFloat() / memoryInfo.totalMem.toFloat()) * 100
+        ).toInt()
     }
 
     private fun refreshStats() {
@@ -144,13 +146,6 @@ class OverlayService : Service() {
         }
     }
 
-    /**
-     * Barra flotante:
-     * - Lejos de las orillas: círculo G.
-     * - Cerca de una orilla: línea roja corta.
-     * - La línea se alinea al borde de la pantalla.
-     * - Tocar abre/cierra el panel sin cambiar la forma.
-     */
     private fun showBubble() {
         val touchWidth = dp(TOUCH_WIDTH_DP)
         val touchHeight = dp(TOUCH_HEIGHT_DP)
@@ -252,7 +247,6 @@ class OverlayService : Service() {
             x = 0
             y = dp(180)
 
-            // Permite dibujar el overlay en el área del recorte.
             if (Build.VERSION.SDK_INT >= 28) {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -392,7 +386,6 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_CANCEL -> true
-
                 else -> false
             }
         }
@@ -570,14 +563,14 @@ class OverlayService : Service() {
             shape = GradientDrawable.OVAL
 
             setColor(
-                if (active) AColor.parseColor("#FF102A")
-                else AColor.parseColor("#B315151C")
+                if (active) AColor.parseColor("#35E8FF")
+                else AColor.parseColor("#B3151B30")
             )
 
             setStroke(
                 (3f * s).toInt().coerceAtLeast(1),
                 if (active) AColor.WHITE
-                else AColor.parseColor("#FF102A")
+                else AColor.parseColor("#35E8FF")
             )
         }
 
@@ -596,10 +589,10 @@ class OverlayService : Service() {
             setPadding(0, (12f * s).toInt(), 0, 0)
 
             background = GradientDrawable().apply {
-                setColor(AColor.parseColor("#3315151C"))
+                setColor(AColor.parseColor("#33151B30"))
                 setStroke(
                     (2f * s).toInt().coerceAtLeast(1),
-                    AColor.parseColor("#292932")
+                    AColor.parseColor("#7656C9")
                 )
                 cornerRadius = 14f * s
             }
@@ -721,7 +714,7 @@ class OverlayService : Service() {
         val inset = ((thumbSize - thickness) / 2).coerceAtLeast(0)
 
         val background = GradientDrawable().apply {
-            setColor(AColor.parseColor("#292932"))
+            setColor(AColor.parseColor("#292F48"))
             cornerRadius = thickness / 2f
         }
 
@@ -770,6 +763,7 @@ class OverlayService : Service() {
 
     private fun showPanel() {
         val (screenW, screenH) = screenSize()
+
         val s = minOf(
             screenW / 1882f,
             screenH / 836f
