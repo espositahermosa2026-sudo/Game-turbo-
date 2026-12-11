@@ -11,12 +11,14 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,15 +34,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -623,11 +624,11 @@ fun MainScreen() {
         }
     }
 
-    // Muestra la animación durante 3 segundos y después inicia el juego.
+    // Espera a que termine la animación antes de abrir el juego.
     LaunchedEffect(loadingGame?.packageName) {
         val game = loadingGame ?: return@LaunchedEffect
 
-        delay(3000)
+        delay(3300)
 
         startGame(context, game.packageName)
         loadingGame = null
@@ -673,8 +674,6 @@ fun MainScreen() {
         message = ""
     }
 
-    // La raíz ya no tiene padding.
-    // Así la imagen de carga puede ocupar toda la pantalla.
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -682,7 +681,6 @@ fun MainScreen() {
     ) {
         val isLandscape = maxWidth > maxHeight
 
-        // El padding se aplica solamente a la biblioteca.
         Column(
             Modifier
                 .fillMaxSize()
@@ -1060,83 +1058,302 @@ fun MainScreen() {
             }
         }
 
-        // La animación queda fuera del padding de la biblioteca.
-        // Se dibuja encima de todo el contenido.
         if (loadingGame != null) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .zIndex(100f)
-            ) {
-                GameLoadingScreen(game = loadingGame!!)
-            }
+            GameLoadingScreen(game = loadingGame!!)
         }
     }
 }
 
 @Composable
 private fun GameLoadingScreen(game: GameApp) {
-    val transition = rememberInfiniteTransition(label = "gameplay_loading")
+    val transition = rememberInfiniteTransition(label = "gameplay")
 
-    val zoom by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.035f,
+    val ring1 by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = 2200,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse
+                durationMillis = 2600,
+                easing = androidx.compose.animation.core.LinearEasing
+            )
         ),
-        label = "zoom"
+        label = "ring1"
     )
 
-    val glow by transition.animateFloat(
-        initialValue = 0.90f,
-        targetValue = 1f,
+    val ring2 by transition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(900),
+            animation = tween(
+                durationMillis = 3800,
+                easing = androidx.compose.animation.core.LinearEasing
+            )
+        ),
+        label = "ring2"
+    )
+
+    val pulse by transition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(850),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "glow"
+        label = "pulse"
     )
+
+    val flash by transition.animateFloat(
+        initialValue = -220f,
+        targetValue = 220f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 1500,
+                easing = androidx.compose.animation.core.LinearEasing
+            )
+        ),
+        label = "flash"
+    )
+
+    val progress = remember(game.packageName) {
+        Animatable(0f)
+    }
+
+    LaunchedEffect(game.packageName) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = 3000,
+                easing = FastOutSlowInEasing
+            )
+        )
+    }
+
+    val particles = remember {
+        List(35) { index ->
+            Offset(
+                x = ((index * 47 + 13) % 100) / 100f,
+                y = ((index * 71 + 29) % 100) / 100f
+            )
+        }
+    }
 
     BoxWithConstraints(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xFF050507))
+            .zIndex(100f),
+        contentAlignment = Alignment.Center
     ) {
-        // La imagen cubre la pantalla completa.
-        // Crop evita que aparezca como una miniatura centrada.
-        Image(
-            painter = painterResource(
-                id = R.drawable.gameplay_loading
-            ),
-            contentDescription = "Gameplay - Pantalla de carga",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = zoom
-                    scaleY = zoom
-                    alpha = glow
-                }
-        )
+        val landscape = maxWidth > maxHeight
+        val logoSize = if (landscape) 145.dp else 190.dp
 
-        // Nombre del juego encima de la imagen.
-        Text(
-            text = game.name.uppercase(),
-            color = Color.White,
-            fontSize = if (maxWidth > maxHeight) 12.sp else 15.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(
-                    bottom = if (maxWidth > maxHeight) 8.dp else 15.dp
+        // Partículas animadas del fondo
+        Canvas(Modifier.fillMaxSize()) {
+            particles.forEachIndexed { index, point ->
+                val movement =
+                    (progress.value * 0.35f + index * 0.037f) % 1f
+
+                drawCircle(
+                    color = RedBright.copy(
+                        alpha = 0.25f + (index % 4) * 0.12f
+                    ),
+                    radius = 1.5f + (index % 3),
+                    center = Offset(
+                        x = point.x * size.width,
+                        y = ((point.y + movement) % 1f) * size.height
+                    )
                 )
-        )
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                "G A M E P L A Y",
+                color = RedBright,
+                fontSize = if (landscape) 13.sp else 17.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 4.sp
+            )
+
+            Spacer(Modifier.height(if (landscape) 10.dp else 30.dp))
+
+            // Logo con dos anillos giratorios
+            Box(
+                Modifier.size(logoSize),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .rotate(ring1)
+                        .border(
+                            2.dp,
+                            RedBright.copy(alpha = 0.85f),
+                            RoundedCornerShape(35.dp)
+                        )
+                )
+
+                Box(
+                    Modifier
+                        .fillMaxSize(0.82f)
+                        .rotate(ring2)
+                        .border(
+                            2.dp,
+                            Color(0xFFFF8995),
+                            RoundedCornerShape(50)
+                        )
+                )
+
+                Box(
+                    Modifier
+                        .fillMaxSize(0.58f)
+                        .graphicsLayer {
+                            scaleX = pulse
+                            scaleY = pulse
+                        }
+                        .shadow(
+                            22.dp,
+                            RoundedCornerShape(28.dp),
+                            ambientColor = Red,
+                            spotColor = RedBright
+                        )
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    Color(0xFFFF5265),
+                                    Color(0xFF9B001B),
+                                    Color(0xFF240008)
+                                )
+                            )
+                        )
+                        .border(
+                            2.dp,
+                            RedBright,
+                            RoundedCornerShape(28.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "G",
+                        color = White,
+                        fontSize = if (landscape) 57.sp else 76.sp,
+                        fontWeight = FontWeight.Black,
+                        style = TextStyle(
+                            shadow = Shadow(
+                                RedBright,
+                                blurRadius = 24f
+                            )
+                        )
+                    )
+                }
+
+                // Destello que atraviesa el logo
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .offset(y = flash.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    White,
+                                    RedBright,
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
+
+            Spacer(Modifier.height(if (landscape) 12.dp else 30.dp))
+
+            Text(
+                game.name.uppercase(),
+                color = White,
+                fontSize = if (landscape) 18.sp else 23.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(9.dp))
+
+            Text(
+                "PREPARANDO TU PARTIDA",
+                color = Muted,
+                fontSize = 10.sp,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(Modifier.height(if (landscape) 15.dp else 28.dp))
+
+            Row(
+                Modifier.fillMaxWidth(0.78f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "LOADING",
+                    color = RedBright,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                Text(
+                    "${(progress.value * 100).toInt()}%",
+                    color = White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+
+            Spacer(Modifier.height(9.dp))
+
+            // Barra de progreso dinámica
+            Box(
+                Modifier
+                    .fillMaxWidth(0.78f)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF321018))
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress.value)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF9B001B),
+                                    Red,
+                                    Color(0xFFFF8995)
+                                )
+                            )
+                        )
+                )
+            }
+
+            Spacer(Modifier.height(15.dp))
+
+            Text(
+                "● GAMEPLAY ACTIVADO",
+                color = RedBright,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+        }
     }
 }
