@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
@@ -624,7 +625,6 @@ fun MainScreen() {
         }
     }
 
-    // Espera a que termine la animación antes de abrir el juego.
     LaunchedEffect(loadingGame?.packageName) {
         val game = loadingGame ?: return@LaunchedEffect
 
@@ -1148,7 +1148,6 @@ private fun GameLoadingScreen(game: GameApp) {
         val landscape = maxWidth > maxHeight
         val logoSize = if (landscape) 145.dp else 190.dp
 
-        // Partículas animadas del fondo
         Canvas(Modifier.fillMaxSize()) {
             particles.forEachIndexed { index, point ->
                 val movement =
@@ -1184,7 +1183,6 @@ private fun GameLoadingScreen(game: GameApp) {
 
             Spacer(Modifier.height(if (landscape) 10.dp else 30.dp))
 
-            // Logo con dos anillos giratorios
             Box(
                 Modifier.size(logoSize),
                 contentAlignment = Alignment.Center
@@ -1255,7 +1253,6 @@ private fun GameLoadingScreen(game: GameApp) {
                     )
                 }
 
-                // Destello que atraviesa el logo
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -1320,7 +1317,6 @@ private fun GameLoadingScreen(game: GameApp) {
 
             Spacer(Modifier.height(9.dp))
 
-            // Barra de progreso dinámica
             Box(
                 Modifier
                     .fillMaxWidth(0.78f)
