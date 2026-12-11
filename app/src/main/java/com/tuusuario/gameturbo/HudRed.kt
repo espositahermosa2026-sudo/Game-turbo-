@@ -11,7 +11,6 @@ import android.graphics.drawable.shapes.PathShape
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -19,11 +18,13 @@ import android.widget.TextClock
 import android.widget.TextView
 
 private val HCyan = Color.rgb(53, 239, 255)
+private val HCyanBright = Color.rgb(155, 250, 255)
 private val HBlue = Color.rgb(22, 140, 255)
 private val HPurple = Color.rgb(185, 72, 255)
+private val HPurpleDark = Color.rgb(75, 22, 125)
 private val HWhite = Color.WHITE
 
-/* HEXÁGONO SIMÉTRICO (PARA PLACAS GAME PLAY ARRIBA Y ABAJO) */
+/* GEOMETRÍAS DE TODA LA ESTRUCTURA */
 private fun createHexPath(l: Float, t: Float, r: Float, b: Float, pointW: Float): Path {
     val cy = (t + b) / 2f
     return Path().apply {
@@ -37,7 +38,6 @@ private fun createHexPath(l: Float, t: Float, r: Float, b: Float, pointW: Float)
     }
 }
 
-/* PLACA DE CABECERA LATERAL (HORA / GAME SPACE) Y PESTAÑAS */
 private fun createWingHeaderPath(l: Float, t: Float, r: Float, b: Float, cut: Float, flipX: Boolean = false): Path {
     val cy = (t + b) / 2f
     return if (!flipX) {
@@ -65,58 +65,168 @@ private fun createWingHeaderPath(l: Float, t: Float, r: Float, b: Float, cut: Fl
     }
 }
 
-/* CHASIS MODULAR DE 3 ALAS (EXACTO A LA REFERENCIA 47433_2.jpg) */
+private fun createCenter3DFramePath(l: Float, t: Float, r: Float, b: Float, s: Float): Path {
+    val stepX = 24f * s
+    val stepY = 18f * s
+    return Path().apply {
+        moveTo(l, t + stepY * 2f)
+        lineTo(l + stepX, t + stepY)
+        lineTo(l + stepX * 2f, t)
+        lineTo(r - stepX * 2f, t)
+        lineTo(r - stepX, t + stepY)
+        lineTo(r, t + stepY * 2f)
+        lineTo(r, b - stepY * 2f)
+        lineTo(r - stepX, b - stepY)
+        lineTo(r - stepX * 2f, b)
+        lineTo(l + stepX * 2f, b)
+        lineTo(l + stepX, b - stepY)
+        lineTo(l, b - stepY * 2f)
+        close()
+    }
+}
+
+private fun createChamferRectPath(l: Float, t: Float, r: Float, b: Float, k: Float): Path {
+    return Path().apply {
+        moveTo(l + k, t)
+        lineTo(r - k, t)
+        lineTo(r, t + k)
+        lineTo(r, b - k)
+        lineTo(r - k, b)
+        lineTo(l + k, b)
+        lineTo(l, b - k)
+        lineTo(l, t + k)
+        close()
+    }
+}
+
+/* PLACA 3D REUTILIZABLE PARA CUALQUIER FORMA DEL HUD */
+class Hud3DPlateDrawable(
+    private val s: Float,
+    private val shapeBuilder: (l: Float, t: Float, r: Float, b: Float) -> Path,
+    private val primaryBorder: Int = HCyan,
+    private val secondaryBorder: Int = HPurple,
+    private val fillAlpha: Int = 242,
+    private val depthPx: Float = 5f
+) : Drawable() {
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(canvas: Canvas) {
+        val pad = (depthPx + 4f) * s
+        val l = bounds.left.toFloat() + pad * 0.5f
+        val t = bounds.top.toFloat() + pad * 0.5f
+        val r = bounds.right.toFloat() - pad
+        val b = bounds.bottom.toFloat() - pad
+
+        val d = depthPx * s
+        val mainPath = shapeBuilder(l, t, r, b)
+        val depthPath = shapeBuilder(l + d * 0.55f, t + d, r + d * 0.55f, b + d)
+        val bevelPath = shapeBuilder(l + 4f * s, t + 4f * s, r - 4f * s, b - 4f * s)
+
+        // 1. Extrusión 3D inferior / lateral
+        if (fillAlpha > 0) {
+            p.style = Paint.Style.FILL
+            p.color = Color.argb((fillAlpha * 0.75f).toInt().coerceIn(0, 255), 5, 10, 24)
+            canvas.drawPath(depthPath, p)
+
+            // Cuerpo principal con degradado 3D
+            p.shader = LinearGradient(
+                l, t, r, b,
+                intArrayOf(
+                    Color.argb(fillAlpha, 30, 58, 90),
+                    Color.argb(fillAlpha, 14, 29, 52),
+                    Color.argb(fillAlpha, 7, 16, 34)
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawPath(mainPath, p)
+            p.shader = null
+        }
+
+        // 2. Halo neón exterior
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.BEVEL
+        p.strokeCap = Paint.Cap.SQUARE
+        p.color = primaryBorder
+        p.strokeWidth = 10f * s
+        p.alpha = 34
+        canvas.drawPath(mainPath, p)
+
+        // 3. Borde de extrusión inferior/derecho (sombra 3D)
+        p.color = HPurpleDark
+        p.strokeWidth = 3.2f * s
+        p.alpha = 230
+        canvas.drawPath(depthPath, p)
+
+        // 4. Borde principal
+        p.color = primaryBorder
+        p.strokeWidth = 2.8f * s
+        p.alpha = 255
+        canvas.drawPath(mainPath, p)
+
+        // 5. Bisel luminoso superior-izquierdo + segundo borde
+        p.shader = LinearGradient(
+            l, t, r, b,
+            intArrayOf(
+                Color.argb(240, 165, 252, 255),
+                Color.argb(210, Color.red(secondaryBorder), Color.green(secondaryBorder), Color.blue(secondaryBorder)),
+                Color.argb(90, 12, 34, 66)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        p.strokeWidth = 1.9f * s
+        canvas.drawPath(bevelPath, p)
+        p.shader = null
+    }
+
+    override fun setAlpha(alpha: Int) { p.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(colorFilter: ColorFilter?) { p.colorFilter = colorFilter; invalidateSelf() }
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/* CHASIS MODULAR 3D DE 3 ALAS */
 class HudOuterDrawable(private val s: Float) : Drawable() {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // Silueta exterior completa con hendiduras entre alas y centro
-    private fun makeChasisPath(inset: Float): Path {
-        val l = bounds.left + inset
-        val t = bounds.top + inset
-        val r = bounds.right - inset
-        val b = bounds.bottom - inset
+    private fun makeChasisPath(insetX: Float, insetY: Float, shiftX: Float = 0f, shiftY: Float = 0f): Path {
+        val l = bounds.left + insetX + shiftX
+        val t = bounds.top + insetY + shiftY
+        val r = bounds.right - insetX + shiftX
+        val b = bounds.bottom - insetY + shiftY
 
         return Path().apply {
-            // Arranca arriba-izquierda (ala izquierda)
             moveTo(l + 95f * s, t + 12f * s)
             lineTo(l + 470f * s, t + 12f * s)
-            // Baja hacia el puente central izquierdo
             lineTo(l + 545f * s, t + 65f * s)
             lineTo(l + 685f * s, t + 65f * s)
-            // Sube ligeramente alrededor del hexágono central superior
             lineTo(l + 735f * s, t + 20f * s)
             lineTo(r - 735f * s, t + 20f * s)
-            // Baja hacia el puente central derecho
             lineTo(r - 685f * s, t + 65f * s)
             lineTo(r - 545f * s, t + 65f * s)
-            // Sube al ala derecha
             lineTo(r - 470f * s, t + 12f * s)
             lineTo(r - 95f * s, t + 12f * s)
-            // Esquina superior derecha y costado derecho
             lineTo(r - 12f * s, t + 95f * s)
             lineTo(r - 12f * s, b - 115f * s)
-            // Esquina inferior derecha (ala volumen)
             lineTo(r - 95f * s, b - 25f * s)
             lineTo(r - 610f * s, b - 25f * s)
-            // Sube al hueco central inferior
             lineTo(r - 675f * s, b - 75f * s)
             lineTo(l + 675f * s, b - 75f * s)
-            // Baja al ala inferior izquierda (brillo)
             lineTo(l + 610f * s, b - 25f * s)
             lineTo(l + 95f * s, b - 25f * s)
-            // Esquina inferior izquierda y costado izquierdo
             lineTo(l + 12f * s, b - 115f * s)
             lineTo(l + 12f * s, t + 95f * s)
             close()
         }
     }
 
-    // Sub-marco del ala izquierda
-    private fun makeLeftWingPath(): Path {
-        val l = bounds.left.toFloat()
-        val t = bounds.top.toFloat()
-        val b = bounds.bottom.toFloat()
+    private fun makeLeftWingPath(dx: Float = 0f, dy: Float = 0f): Path {
+        val l = bounds.left + dx
+        val t = bounds.top + dy
+        val b = bounds.bottom + dy
         return Path().apply {
             moveTo(l + 65f * s, t + 145f * s)
             lineTo(l + 495f * s, t + 145f * s)
@@ -130,11 +240,10 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         }
     }
 
-    // Sub-marco del ala derecha
-    private fun makeRightWingPath(): Path {
-        val r = bounds.right.toFloat()
-        val t = bounds.top.toFloat()
-        val b = bounds.bottom.toFloat()
+    private fun makeRightWingPath(dx: Float = 0f, dy: Float = 0f): Path {
+        val r = bounds.right + dx
+        val t = bounds.top + dy
+        val b = bounds.bottom + dy
         return Path().apply {
             moveTo(r - 495f * s, t + 145f * s)
             lineTo(r - 65f * s, t + 145f * s)
@@ -165,17 +274,23 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         val r = bounds.right.toFloat()
         val b = bounds.bottom.toFloat()
 
-        val outerMain = makeChasisPath(0f)
-        val outerInner = makeChasisPath(14f * s)
+        val d = 6f * s
+        val outerDepth = makeChasisPath(0f, 0f, d * 0.5f, d)
+        val outerMain = makeChasisPath(0f, 0f)
+        val outerBevel = makeChasisPath(12f * s, 12f * s)
 
-        // Relleno oscuro translúcido del chasis
+        // Sombra / espesor 3D del chasis completo
         p.style = Paint.Style.FILL
+        p.color = Color.argb(185, 4, 9, 20)
+        canvas.drawPath(outerDepth, p)
+
+        // Cuerpo 3D del chasis
         p.shader = LinearGradient(
             l, t, r, b,
             intArrayOf(
-                Color.argb(225, 18, 42, 70),
-                Color.argb(235, 10, 24, 46),
-                Color.argb(240, 6, 15, 32)
+                Color.argb(228, 22, 48, 78),
+                Color.argb(236, 11, 26, 48),
+                Color.argb(242, 6, 15, 32)
             ),
             null,
             Shader.TileMode.CLAMP
@@ -183,28 +298,43 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         canvas.drawPath(outerMain, p)
         p.shader = null
 
-        // 1. Halo + Borde exterior Cian
-        stroke(canvas, outerMain, HCyan, 18f * s, 40)
+        // Glow + borde 3D cian y morado
+        stroke(canvas, outerMain, HCyan, 20f * s, 40)
+        stroke(canvas, outerDepth, HPurpleDark, 4f * s, 230)
         stroke(canvas, outerMain, HCyan, 5.5f * s, 255)
 
-        // 2. Segundo borde paralelo Morado Neón
-        stroke(canvas, outerInner, HPurple, 3.5f * s, 245)
+        // Bisel superior-izquierdo brillante + trazo morado
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.BEVEL
+        p.shader = LinearGradient(
+            l, t, r, b,
+            intArrayOf(HCyanBright, HPurple, Color.argb(110, 22, 140, 255)),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        p.strokeWidth = 3.5f * s
+        p.alpha = 245
+        canvas.drawPath(outerBevel, p)
+        p.shader = null
 
-        // 3. Sub-marcos de las alas izquierda y derecha (doble línea cian + morado)
-        val leftWing = makeLeftWingPath()
-        val rightWing = makeRightWingPath()
+        // Alas izquierda y derecha en 3D
+        val leftShadow = makeLeftWingPath(d * 0.4f, d * 0.8f)
+        val leftMain = makeLeftWingPath()
+        val rightShadow = makeRightWingPath(d * 0.4f, d * 0.8f)
+        val rightMain = makeRightWingPath()
 
-        stroke(canvas, leftWing, HPurple, 4f * s, 210)
-        stroke(canvas, leftWing, HCyan, 2.5f * s, 240)
+        stroke(canvas, leftShadow, HPurpleDark, 3.2f * s, 210)
+        stroke(canvas, leftMain, HPurple, 3.8f * s, 220)
+        stroke(canvas, leftMain, HCyan, 2.2f * s, 240)
 
-        stroke(canvas, rightWing, HPurple, 4f * s, 210)
-        stroke(canvas, rightWing, HCyan, 2.5f * s, 240)
+        stroke(canvas, rightShadow, HPurpleDark, 3.2f * s, 210)
+        stroke(canvas, rightMain, HPurple, 3.8f * s, 220)
+        stroke(canvas, rightMain, HCyan, 2.2f * s, 240)
 
-        // 4. Costillas y líneas diagonales tecnológicas de la referencia
+        // Costillas y conectores diagonales 3D
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
 
-        // Diagonales superiores conectando alas con el puente central
         p.color = HCyan
         p.strokeWidth = 4f * s
         canvas.drawLine(l + 490f * s, t + 45f * s, l + 695f * s, t + 115f * s, p)
@@ -215,7 +345,6 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         canvas.drawLine(l + 520f * s, t + 85f * s, l + 680f * s, t + 135f * s, p)
         canvas.drawLine(r - 520f * s, t + 85f * s, r - 680f * s, t + 135f * s, p)
 
-        // Costillas laterales (3 rayas diagonales en bordes izquierdo y derecho)
         p.color = HPurple
         p.strokeWidth = 3.5f * s
         canvas.drawLine(l + 12f * s, t + 240f * s, l + 32f * s, t + 215f * s, p)
@@ -223,7 +352,6 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         canvas.drawLine(r - 12f * s, t + 240f * s, r - 32f * s, t + 215f * s, p)
         canvas.drawLine(r - 12f * s, b - 240f * s, r - 32f * s, b - 215f * s, p)
 
-        // Conectores inferiores hacia el hexágono central inferior
         p.color = HCyan
         p.strokeWidth = 3.5f * s
         canvas.drawLine(l + 600f * s, b - 42f * s, l + 720f * s, b - 95f * s, p)
@@ -236,61 +364,56 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/* DRAWABLE GENÉRICO PARA PLACAS CON DOBLE BORDE CIAN + MORADO */
-class HudShapeDrawable(
-    private val s: Float,
-    private val shapeBuilder: (Float, Float, Float, Float) -> Path,
-    private val primaryBorder: Int = HCyan,
-    private val secondaryBorder: Int = HPurple,
-    private val fillAlpha: Int = 245
-) : Drawable() {
-
+/* BOTONES 3D DE CONTROL */
+class HudTileDrawable(private val s: Float) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun draw(canvas: Canvas) {
-        val l = bounds.left.toFloat()
-        val t = bounds.top.toFloat()
-        val r = bounds.right.toFloat()
-        val b = bounds.bottom.toFloat()
+        val d = 3.5f * s
+        val l = bounds.left.toFloat() + 2f * s
+        val t = bounds.top.toFloat() + 2f * s
+        val r = bounds.right.toFloat() - 5f * s
+        val b = bounds.bottom.toFloat() - 5f * s
+        val k = 14f * s
 
-        val outer = shapeBuilder(l, t, r, b)
-        val inner = shapeBuilder(l + 5f * s, t + 5f * s, r - 5f * s, b - 5f * s)
+        val path = createChamferRectPath(l, t, r, b, k)
+        val depthPath = createChamferRectPath(l + d * 0.5f, t + d, r + d * 0.5f, b + d, k)
+        val inner = createChamferRectPath(l + 4f * s, t + 4f * s, r - 4f * s, b - 4f * s, (k - 3f * s).coerceAtLeast(4f * s))
 
-        if (fillAlpha > 0) {
-            p.style = Paint.Style.FILL
-            p.shader = LinearGradient(
-                l, t, l, b,
-                intArrayOf(
-                    Color.argb(fillAlpha, 26, 52, 82),
-                    Color.argb(fillAlpha, 12, 26, 48),
-                    Color.argb(fillAlpha, 7, 16, 34)
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawPath(outer, p)
-            p.shader = null
-        }
+        // Sombra 3D
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(180, 4, 9, 20)
+        canvas.drawPath(depthPath, p)
+
+        // Relleno con volumen
+        p.shader = LinearGradient(
+            l, t, l, b,
+            intArrayOf(Color.rgb(38, 66, 102), Color.rgb(16, 32, 56), Color.rgb(8, 18, 36)),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(path, p)
+        p.shader = null
 
         p.style = Paint.Style.STROKE
         p.strokeJoin = Paint.Join.BEVEL
 
-        // Glow exterior
-        p.color = primaryBorder
-        p.strokeWidth = 9f * s
-        p.alpha = 38
-        canvas.drawPath(outer, p)
+        p.color = HPurpleDark
+        p.strokeWidth = 2.2f * s
+        canvas.drawPath(depthPath, p)
 
-        // Borde principal
-        p.strokeWidth = 3f * s
-        p.alpha = 255
-        canvas.drawPath(outer, p)
+        p.color = HCyan
+        p.strokeWidth = 2.2f * s
+        canvas.drawPath(path, p)
 
-        // Segundo borde interior
-        p.color = secondaryBorder
-        p.strokeWidth = 2f * s
-        p.alpha = 230
+        // Luz superior-izquierda + borde morado
+        p.shader = LinearGradient(
+            l, t, r, b,
+            intArrayOf(HCyanBright, HPurple, Color.argb(120, 22, 140, 255)),
+            null, Shader.TileMode.CLAMP
+        )
+        p.strokeWidth = 1.4f * s
         canvas.drawPath(inner, p)
+        p.shader = null
     }
 
     override fun setAlpha(alpha: Int) { p.alpha = alpha; invalidateSelf() }
@@ -299,8 +422,8 @@ class HudShapeDrawable(
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/* BOTONES DE CONTROL */
-class HudTileDrawable(private val s: Float) : Drawable() {
+/* REFLEJO DE CRISTAL 3D SOBRE EL BANNER CENTRAL */
+class HudCenter3DGlassOverlay : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun draw(canvas: Canvas) {
@@ -308,50 +431,28 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         val t = bounds.top.toFloat()
         val r = bounds.right.toFloat()
         val b = bounds.bottom.toFloat()
-        val k = 14f * s
 
-        val path = Path().apply {
-            moveTo(l + k, t)
-            lineTo(r - k, t)
-            lineTo(r, t + k)
-            lineTo(r, b - k)
-            lineTo(r - k, b)
-            lineTo(l + k, b)
-            lineTo(l, b - k)
-            lineTo(l, t + k)
+        val sheenPath = Path().apply {
+            moveTo(l, t)
+            lineTo(l + (r - l) * 0.58f, t)
+            lineTo(l + (r - l) * 0.24f, b)
+            lineTo(l, b)
             close()
         }
 
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(
-            l, t, l, b,
-            intArrayOf(Color.rgb(32, 58, 90), Color.rgb(16, 32, 56), Color.rgb(9, 19, 38)),
-            null, Shader.TileMode.CLAMP
+            l, t, l + (r - l) * 0.5f, b * 0.7f,
+            intArrayOf(
+                Color.argb(46, 140, 245, 255),
+                Color.argb(18, 179, 76, 255),
+                Color.argb(0, 0, 0, 0)
+            ),
+            null,
+            Shader.TileMode.CLAMP
         )
-        canvas.drawPath(path, p)
+        canvas.drawPath(sheenPath, p)
         p.shader = null
-
-        p.style = Paint.Style.STROKE
-        p.strokeJoin = Paint.Join.BEVEL
-        p.color = HCyan
-        p.strokeWidth = 2.2f * s
-        canvas.drawPath(path, p)
-
-        p.color = HPurple
-        p.strokeWidth = 1.2f * s
-        val inner = Path().apply {
-            val m = 4f * s
-            moveTo(l + k + m * 0.5f, t + m)
-            lineTo(r - k - m * 0.5f, t + m)
-            lineTo(r - m, t + k + m * 0.5f)
-            lineTo(r - m, b - k - m * 0.5f)
-            lineTo(r - k - m * 0.5f, b - m)
-            lineTo(l + k + m * 0.5f, b - m)
-            lineTo(l + m, b - k - m * 0.5f)
-            lineTo(l + m, t + k + m * 0.5f)
-            close()
-        }
-        canvas.drawPath(inner, p)
     }
 
     override fun setAlpha(alpha: Int) { p.alpha = alpha; invalidateSelf() }
@@ -379,7 +480,7 @@ class HudVectorIcon(private val type: Int, private val color: Int) : Drawable() 
         p.strokeWidth = minOf(w, h) * 0.065f
 
         when (type) {
-            0 -> { // Sol
+            0 -> {
                 canvas.drawCircle(cx, cy, r, p)
                 for (i in 0 until 8) {
                     val ang = Math.toRadians(i * 45.0)
@@ -391,7 +492,7 @@ class HudVectorIcon(private val type: Int, private val color: Int) : Drawable() 
                     )
                 }
             }
-            1 -> { // Bocina
+            1 -> {
                 val path = Path().apply {
                     moveTo(cx - r * 1.2f, cy - r * 0.5f)
                     lineTo(cx - r * 0.5f, cy - r * 0.5f)
@@ -405,7 +506,7 @@ class HudVectorIcon(private val type: Int, private val color: Int) : Drawable() 
                 canvas.drawArc(RectF(cx + r * 0.3f, cy - r * 0.7f, cx + r * 1.1f, cy + r * 0.7f), -50f, 100f, false, p)
                 canvas.drawArc(RectF(cx + r * 0.4f, cy - r * 1.2f, cx + r * 1.6f, cy + r * 1.2f), -55f, 110f, false, p)
             }
-            2 -> { // Rayo en círculo
+            2 -> {
                 canvas.drawCircle(cx, cy, r * 1.65f, p)
                 p.style = Paint.Style.FILL
                 val bolt = Path().apply {
@@ -419,7 +520,7 @@ class HudVectorIcon(private val type: Int, private val color: Int) : Drawable() 
                 }
                 canvas.drawPath(bolt, p)
             }
-            3 -> { // Cápsula Control
+            3 -> {
                 val rect = RectF(cx - r * 1.6f, cy - r * 0.95f, cx + r * 1.6f, cy + r * 0.95f)
                 canvas.drawRoundRect(rect, r * 0.95f, r * 0.95f, p)
                 canvas.drawLine(cx - r * 0.95f, cy, cx - r * 0.45f, cy, p)
@@ -525,7 +626,7 @@ class HudGauges(
     }
 }
 
-/* HUD COMPLETO */
+/* HUD COMPLETO CON TODA LA ESTRUCTURA EN 3D */
 class HudRed(
     private val ctx: Context,
     private val s: Float
@@ -559,7 +660,7 @@ class HudRed(
     private fun addItem(root: FrameLayout, item: View?, x: Float, y: Float, w: Float, h: Float) {
         if (item == null) return
         item.background = HudTileDrawable(s)
-        item.elevation = 12f * s
+        item.elevation = 14f * s
         add(root, item, x, y, w, h)
     }
 
@@ -611,20 +712,25 @@ class HudRed(
             clipToPadding = false
         }
 
-        // 1. CHASIS MODULAR DE 3 ALAS (Cian + Morado)
+        // 1. CHASIS MODULAR 3D DE 3 ALAS
         val outer = View(ctx).apply {
             background = HudOuterDrawable(s)
+            elevation = 4f * s
         }
         add(root, outer, 8f, 8f, 1866f, 820f)
 
-        // 2. CABECERA IZQUIERDA (ALA DE HORA)
+        // 2. CABECERA IZQUIERDA 3D (HORA)
         val leftHeader = View(ctx).apply {
-            background = HudShapeDrawable(s, { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * s, false) })
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * s, false) },
+                depthPx = 5f
+            )
+            elevation = 8f * s
         }
         add(root, leftHeader, 55f, 34f, 445f, 102f)
 
-        val sun = View(ctx).apply { background = HudVectorIcon(0, HCyan) }
-        add(root, sun, 90f, 54f, 60f, 60f)
+        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 90f, 54f, 60f, 60f)
 
         val clock = TextClock(ctx).apply {
             format12Hour = "hh:mm a"
@@ -636,32 +742,38 @@ class HudRed(
         }
         add(root, clock, 155f, 48f, 295f, 70f)
 
-        // 3. HEXÁGONO CENTRAL SUPERIOR ("GAME PLAY")
+        // 3. HEXÁGONO CENTRAL SUPERIOR 3D ("GAME PLAY")
         val topHex = View(ctx).apply {
-            background = HudShapeDrawable(
+            background = Hud3DPlateDrawable(
                 s,
                 { l, t, r, b -> createHexPath(l, t, r, b, 52f * s) },
                 primaryBorder = HPurple,
-                secondaryBorder = HCyan
+                secondaryBorder = HCyan,
+                depthPx = 6f
             )
+            elevation = 10f * s
         }
         add(root, topHex, 710f, 16f, 460f, 118f)
         add(root, text("GAME PLAY", 37f, HWhite, true), 730f, 30f, 420f, 90f)
 
-        // 4. CABECERA DERECHA (ALA GAME SPACE)
+        // 4. CABECERA DERECHA 3D (GAME SPACE)
         val rightHeader = View(ctx).apply {
-            background = HudShapeDrawable(s, { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * s, true) })
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * s, true) },
+                depthPx = 5f
+            )
+            elevation = 8f * s
         }
         add(root, rightHeader, 1380f, 34f, 445f, 102f)
         add(root, text("GAME SPACE", 31f, HWhite, true), 1395f, 48f, 320f, 70f)
-        val spaceIcon = View(ctx).apply { background = HudVectorIcon(3, HCyan) }
-        add(root, spaceIcon, 1715f, 58f, 62f, 50f)
+        add(root, View(ctx).apply { background = HudVectorIcon(3, HCyan) }, 1715f, 58f, 62f, 50f)
 
-        // 5. PESTAÑAS DE ALA ("CONTROLS" y "QUICK ACTIONS")
+        // 5. PESTAÑAS 3D DE ALA ("CONTROLS" y "QUICK ACTIONS")
         addWingTab(root, "CONTROLS", 3, 72f, 156f, 365f, false)
         addWingTab(root, "QUICK ACTIONS", 2, 1365f, 156f, 365f, true)
 
-        // 6. BOTONES DEL ALA IZQUIERDA (8 CONTROLES)
+        // 6. BOTONES 3D DEL ALA IZQUIERDA (8 CONTROLES)
         val names = listOf(
             "Edit Keymap", "Girar pantalla",
             "Alto rend.", "Crosshair Assistant",
@@ -674,50 +786,54 @@ class HudRed(
             addItem(root, items[name], 78f + col * 228f, 222f + row * 98f, 212f, 84f)
         }
 
-        // 7. PUENTE CENTRAL (IMAGEN PERSONAJE + TÍTULO PERFORMANCE + MEDIDORES)
+        // 7. CUADRO CENTRAL CON FORMA ESCALONADA Y RELIEVE 3D
         val banner = ImageView(ctx).apply {
             setImageResource(R.drawable.gameplay_personaje_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
         add(root, banner, 585f, 165f, 710f, 465f)
 
-        val shade = View(ctx).apply {
-            setBackgroundColor(Color.parseColor("#2B061020"))
-        }
-        add(root, shade, 585f, 165f, 710f, 465f)
+        add(root, View(ctx).apply { setBackgroundColor(Color.parseColor("#2B061020")) }, 585f, 165f, 710f, 465f)
+        add(root, View(ctx).apply { background = HudCenter3DGlassOverlay() }, 585f, 165f, 710f, 465f)
 
-        // Título PERFORMANCE directo sobre el banner central (como en 47433_2.jpg)
-        val perfIcon = View(ctx).apply { background = HudVectorIcon(2, HCyan) }
-        add(root, perfIcon, 795f, 178f, 34f, 34f)
+        val centerFrame3D = View(ctx).apply {
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createCenter3DFramePath(l, t, r, b, s) },
+                primaryBorder = HCyan,
+                secondaryBorder = HPurple,
+                fillAlpha = 0,
+                depthPx = 6f
+            )
+            elevation = 9f * s
+        }
+        add(root, centerFrame3D, 578f, 158f, 724f, 479f)
+
+        add(root, View(ctx).apply { background = HudVectorIcon(2, HCyan) }, 795f, 178f, 34f, 34f)
         add(root, text("PERFORMANCE", 23f, HCyan, true), 830f, 175f, 235f, 40f)
 
         gauges = HudGauges(ctx, s)
         add(root, gauges, 585f, 210f, 710f, 410f)
 
-        // 8. ALA DERECHA (BANNER + GRABAR + APPS FLOTANTES)
+        // 8. ALA DERECHA 3D (BANNER + GRABAR + APPS FLOTANTES)
         val sideImage = ImageView(ctx).apply {
             setImageResource(R.drawable.gameplay_personaje_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
         add(root, sideImage, 1345f, 222f, 445f, 185f)
 
-        val sideBorder = View(ctx).apply {
-            background = HudShapeDrawable(
+        val sideBorder3D = View(ctx).apply {
+            background = Hud3DPlateDrawable(
                 s,
-                { l, t, r, b ->
-                    Path().apply {
-                        val k = 14f * s
-                        moveTo(l + k, t); lineTo(r - k, t); lineTo(r, t + k)
-                        lineTo(r, b - k); lineTo(r - k, b); lineTo(l + k, b)
-                        lineTo(l, b - k); lineTo(l, t + k); close()
-                    }
-                },
+                { l, t, r, b -> createChamferRectPath(l, t, r, b, 14f * s) },
                 primaryBorder = HCyan,
                 secondaryBorder = HPurple,
-                fillAlpha = 0
+                fillAlpha = 0,
+                depthPx = 4.5f
             )
+            elevation = 8f * s
         }
-        add(root, sideBorder, 1345f, 222f, 445f, 185f)
+        add(root, sideBorder3D, 1343f, 220f, 449f, 189f)
 
         add(root, text("GAME PLAY", 30f, HCyan), 1370f, 260f, 360f, 44f)
         add(root, text("PLAY HARDER", 23f, HWhite), 1370f, 308f, 360f, 38f)
@@ -725,33 +841,45 @@ class HudRed(
         addItem(root, items["Grabar"], 1345f, 422f, 445f, 88f)
         addItem(root, items["Apps flotantes"], 1345f, 524f, 445f, 88f)
 
-        // 9. PLACA INFERIOR IZQUIERDA (BRILLO)
-        val brightPlate = View(ctx).apply {
-            background = HudShapeDrawable(s, { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) })
+        // 9. PLACA INFERIOR IZQUIERDA 3D (BRILLO)
+        val brightPlate3D = View(ctx).apply {
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) },
+                depthPx = 5f
+            )
+            elevation = 8f * s
         }
-        add(root, brightPlate, 75f, 675f, 560f, 125f)
+        add(root, brightPlate3D, 75f, 675f, 560f, 125f)
         add(root, text("Brillo", 24f, HCyan, true), 195f, 684f, 120f, 36f)
         add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 122f, 708f, 58f, 58f)
         styleNeonSeekBar(bright, HCyan)
         add(root, bright, 215f, 725f, 365f, 42f)
 
-        // 10. HEXÁGONO CENTRAL INFERIOR ("GAME PLAY")
-        val bottomHex = View(ctx).apply {
-            background = HudShapeDrawable(
+        // 10. HEXÁGONO CENTRAL INFERIOR 3D ("GAME PLAY")
+        val bottomHex3D = View(ctx).apply {
+            background = Hud3DPlateDrawable(
                 s,
                 { l, t, r, b -> createHexPath(l, t, r, b, 52f * s) },
                 primaryBorder = HPurple,
-                secondaryBorder = HCyan
+                secondaryBorder = HCyan,
+                depthPx = 6f
             )
+            elevation = 10f * s
         }
-        add(root, bottomHex, 710f, 668f, 460f, 125f)
+        add(root, bottomHex3D, 710f, 668f, 460f, 125f)
         add(root, text("GAME PLAY", 34f, HWhite, true), 730f, 686f, 420f, 88f)
 
-        // 11. PLACA INFERIOR DERECHA (VOLUMEN)
-        val volPlate = View(ctx).apply {
-            background = HudShapeDrawable(s, { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) })
+        // 11. PLACA INFERIOR DERECHA 3D (VOLUMEN)
+        val volPlate3D = View(ctx).apply {
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) },
+                depthPx = 5f
+            )
+            elevation = 8f * s
         }
-        add(root, volPlate, 1245f, 675f, 560f, 125f)
+        add(root, volPlate3D, 1245f, 675f, 560f, 125f)
         add(root, text("Volumen", 24f, HPurple, true), 1375f, 684f, 150f, 36f)
         add(root, View(ctx).apply { background = HudVectorIcon(1, HPurple) }, 1295f, 708f, 62f, 58f)
         styleNeonSeekBar(vol, HCyan)
@@ -774,17 +902,18 @@ class HudRed(
         flipX: Boolean
     ) {
         val bg = View(ctx).apply {
-            background = HudShapeDrawable(
+            background = Hud3DPlateDrawable(
                 s,
                 { l, t, r, b -> createWingHeaderPath(l, t, r, b, 20f * s, flipX) },
                 primaryBorder = HCyan,
-                secondaryBorder = HPurple
+                secondaryBorder = HPurple,
+                depthPx = 4f
             )
+            elevation = 8f * s
         }
         add(root, bg, x, y, w, 46f)
 
-        val icon = View(ctx).apply { background = HudVectorIcon(iconType, HCyan) }
-        add(root, icon, x + 22f, y + 6f, 34f, 34f)
+        add(root, View(ctx).apply { background = HudVectorIcon(iconType, HCyan) }, x + 22f, y + 6f, 34f, 34f)
         add(root, text(title, 21f, HCyan, true), x + 48f, y, w - 65f, 46f)
     }
 }
