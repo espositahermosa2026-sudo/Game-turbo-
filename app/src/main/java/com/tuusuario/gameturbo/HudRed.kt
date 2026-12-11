@@ -4,6 +4,7 @@ package com.tuusuario.gameturbo
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.View
@@ -19,7 +20,7 @@ private val HPurple = Color.parseColor("#FFB34CFF")
 private val HDark = Color.parseColor("#FF101727")
 private val HBlack = Color.parseColor("#FF080F20")
 private val HWhite = Color.WHITE
-private val HGray = Color.parseColor("#FF65738D")
+private val HGray = Color.parseColor("#FF9BAAC4")
 
 class HudPanel(private val cut: Float) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -233,12 +234,7 @@ class HudGauges(
 
             p.textSize = 27f
             p.color = HCyan
-            canvas.drawText(
-                names[i],
-                cx,
-                cy + 62f,
-                p
-            )
+            canvas.drawText(names[i], cx, cy + 62f, p)
         }
 
         canvas.restore()
@@ -320,6 +316,22 @@ class HudRed(
         add(root, item, x, y, w, h)
     }
 
+    private fun decorativeLine(
+        root: FrameLayout,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        color: Int,
+        alphaValue: Int = 220
+    ) {
+        val line = View(ctx).apply {
+            setBackgroundColor(color)
+            alpha = alphaValue / 255f
+        }
+        add(root, line, x, y, w, h)
+    }
+
     fun build(
         items: Map<String, View>,
         bright: SeekBar,
@@ -341,18 +353,32 @@ class HudRed(
         root.clipChildren = false
         root.clipToPadding = false
 
-        // Fondo exterior
-        val outer = View(ctx)
-        outer.background = HudPanel(30f * s)
+        // Marco exterior
+        val outer = View(ctx).apply {
+            background = HudPanel(38f * s)
+            elevation = 18f * s
+        }
         add(root, outer, 8f, 8f, 1866f, 820f)
 
-        // Marco interior luminoso
+        // Marco interior
         val inner = View(ctx).apply {
-            background = HudPanel(24f * s)
+            background = HudPanel(30f * s)
         }
         add(root, inner, 18f, 18f, 1846f, 800f)
 
-        // Encabezado izquierdo: reloj
+        // Bordes decorativos superiores e inferiores
+        decorativeLine(root, 100f, 22f, 420f, 3f, HCyan)
+        decorativeLine(root, 1360f, 22f, 390f, 3f, HPurple)
+        decorativeLine(root, 100f, 810f, 500f, 2f, HPurple)
+        decorativeLine(root, 1250f, 810f, 500f, 2f, HCyan)
+
+        // Esquinas decorativas
+        decorativeLine(root, 28f, 65f, 4f, 120f, HCyan)
+        decorativeLine(root, 1850f, 65f, 4f, 120f, HPurple)
+        decorativeLine(root, 28f, 650f, 4f, 120f, HPurple)
+        decorativeLine(root, 1850f, 650f, 4f, 120f, HCyan)
+
+        // Encabezado: reloj
         val clock = TextClock(ctx).apply {
             format12Hour = "hh:mm a"
             format24Hour = "HH:mm"
@@ -366,63 +392,33 @@ class HudRed(
         }
         add(root, clock, 90f, 30f, 300f, 65f)
 
-        // Encabezado central
-        val title = text(
-            "GAME PLAY",
-            38f,
-            HCyan,
-            true
-        )
+        // Título central
+        val title = text("GAME PLAY", 38f, HCyan, true)
         add(root, title, 690f, 20f, 500f, 65f)
 
         // Encabezado derecho
-        val gameSpace = text(
-            "GAME SPACE",
-            30f,
-            HPurple,
-            true
-        )
+        val gameSpace = text("GAME SPACE", 30f, HPurple, true)
         add(root, gameSpace, 1450f, 25f, 300f, 60f)
 
-        // Tres zonas principales
-        section(
-            root,
-            "CONTROLES",
-            100f,
-            100f,
-            440f
-        )
+        decorativeLine(root, 700f, 90f, 480f, 2f, HCyan)
+        decorativeLine(root, 1450f, 90f, 300f, 2f, HPurple)
 
-        section(
-            root,
-            "PERFORMANCE",
-            590f,
-            100f,
-            700f
-        )
+        // Títulos de las tres zonas
+        section(root, "CONTROLES", 100f, 100f, 440f)
+        section(root, "PERFORMANCE", 590f, 100f, 700f)
+        section(root, "QUICK ACTIONS", 1330f, 100f, 450f)
 
-        section(
-            root,
-            "QUICK ACTIONS",
-            1330f,
-            100f,
-            450f
-        )
-
-        // Marco de controles
+        // PANEL IZQUIERDO
         val controlsFrame = View(ctx).apply {
-            background = HudPanel(24f * s)
+            background = HudPanel(30f * s)
+            elevation = 12f * s
         }
-        add(
-            root,
-            controlsFrame,
-            90f,
-            155f,
-            460f,
-            390f
-        )
+        add(root, controlsFrame, 90f, 155f, 460f, 390f)
 
-        // Botones de controles
+        decorativeLine(root, 125f, 160f, 390f, 3f, HCyan)
+        decorativeLine(root, 125f, 530f, 390f, 2f, HPurple)
+        decorativeLine(root, 100f, 185f, 5f, 325f, HCyan)
+
         val names = listOf(
             "Edit Keymap",
             "Girar pantalla",
@@ -435,87 +431,58 @@ class HudRed(
         )
 
         names.forEachIndexed { i, name ->
+            val col = i % 2
+            val row = i / 2
+
+            val x = if (col == 0) 115f else 330f
+            val y = 175f + row * 88f
+
             addItem(
                 root,
                 items[name],
-                if (i % 2 == 0) 105f else 330f,
-                175f + (i / 2) * 105f,
-                205f,
-                85f
+                x,
+                y,
+                200f,
+                76f
             )
         }
 
-        // Marco del centro
+        // PANEL CENTRAL
         val centerFrame = View(ctx).apply {
-            background = HudPanel(25f * s)
+            background = HudPanel(30f * s)
+            elevation = 10f * s
         }
-        add(
-            root,
-            centerFrame,
-            580f,
-            155f,
-            720f,
-            390f
-        )
+        add(root, centerFrame, 580f, 155f, 720f, 390f)
 
-        // Imagen original del personaje
+        // Imagen del personaje
         val banner = ImageView(ctx).apply {
-            setImageResource(
-                R.drawable.gameplay_personaje_banner
-            )
+            setImageResource(R.drawable.gameplay_personaje_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
             alpha = 0.92f
         }
-        add(
-            root,
-            banner,
-            600f,
-            175f,
-            680f,
-            350f
-        )
+        add(root, banner, 600f, 175f, 680f, 350f)
 
-        // Capa oscura para mejorar la lectura
+        // Sombra para los medidores
         val shade = View(ctx).apply {
-            setBackgroundColor(
-                Color.parseColor("#44061020")
-            )
+            setBackgroundColor(Color.parseColor("#66061020"))
         }
-        add(
-            root,
-            shade,
-            600f,
-            175f,
-            680f,
-            350f
-        )
+        add(root, shade, 600f, 175f, 680f, 350f)
 
         // Medidores encima de la imagen
         val gg = HudGauges(ctx, s)
         gauges = gg
-        add(
-            root,
-            gg,
-            590f,
-            115f,
-            690f,
-            430f
-        )
+        add(root, gg, 590f, 115f, 690f, 430f)
 
-        // Marco de acciones rápidas
+        // PANEL DERECHO
         val actionsFrame = View(ctx).apply {
-            background = HudPanel(24f * s)
+            background = HudPanel(30f * s)
+            elevation = 10f * s
         }
-        add(
-            root,
-            actionsFrame,
-            1320f,
-            155f,
-            460f,
-            390f
-        )
+        add(root, actionsFrame, 1320f, 155f, 460f, 390f)
 
-        // Botones de acciones rápidas
+        decorativeLine(root, 1350f, 160f, 400f, 3f, HPurple)
+        decorativeLine(root, 1350f, 530f, 400f, 2f, HCyan)
+
         addItem(
             root,
             items["Grabar"],
@@ -534,57 +501,31 @@ class HudRed(
             90f
         )
 
-        // Panel inferior de brillo
-        section(
-            root,
-            "BRILLO",
-            120f,
-            650f,
-            600f
-        )
+        // PANEL INFERIOR: BRILLO
+        section(root, "BRILLO", 120f, 650f, 600f)
 
-        add(
-            root,
-            bright,
-            145f,
-            705f,
-            540f,
-            45f
-        )
+        val brightFrame = View(ctx).apply {
+            background = HudPanel(18f * s)
+        }
+        add(root, brightFrame, 120f, 700f, 600f, 65f)
+        add(root, bright, 145f, 710f, 540f, 45f)
 
-        // Panel inferior de volumen
-        section(
-            root,
-            "VOLUMEN",
-            1160f,
-            650f,
-            600f
-        )
+        // PANEL INFERIOR: VOLUMEN
+        section(root, "VOLUMEN", 1160f, 650f, 600f)
 
-        add(
-            root,
-            vol,
-            1185f,
-            705f,
-            540f,
-            45f
-        )
+        val volFrame = View(ctx).apply {
+            background = HudPanel(18f * s)
+        }
+        add(root, volFrame, 1160f, 700f, 600f, 65f)
+        add(root, vol, 1185f, 710f, 540f, 45f)
 
-        // Mensajes de estado
-        msg = text(
-            "",
-            20f,
-            HCyan,
-            true
-        )
-        add(
-            root,
-            msg,
-            700f,
-            770f,
-            500f,
-            30f
-        )
+        // Mensaje de estado
+        msg = text("", 20f, HCyan, true)
+        add(root, msg, 700f, 770f, 500f, 30f)
+
+        // Indicadores decorativos inferiores
+        decorativeLine(root, 740f, 815f, 120f, 3f, HCyan)
+        decorativeLine(root, 900f, 815f, 120f, 3f, HPurple)
 
         return root
     }
