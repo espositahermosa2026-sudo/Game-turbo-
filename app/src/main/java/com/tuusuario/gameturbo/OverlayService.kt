@@ -1,4 +1,3 @@
-
 package com.tuusuario.gameturbo
 
 import android.app.ActivityManager
