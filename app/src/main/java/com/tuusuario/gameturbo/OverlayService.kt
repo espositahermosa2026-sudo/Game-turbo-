@@ -1,3 +1,4 @@
+
 package com.tuusuario.gameturbo
 
 import android.app.ActivityManager
@@ -43,8 +44,9 @@ class OverlayService : Service() {
     private var backView: View? = null
     private var msgView: TextView? = null
 
-    private val tealInt = AColor.parseColor("#35E8FF")
-    private val purpleInt = AColor.parseColor("#A66BFF")
+    // PALETA ROJA
+    private val tealInt = AColor.parseColor("#FFFF3030")
+    private val purpleInt = AColor.parseColor("#FF8B1010")
     private val grayText = AColor.WHITE
 
     private val BUBBLE_SIZE_DP = 56
@@ -163,9 +165,9 @@ class OverlayService : Service() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
-                    AColor.parseColor("#FF354967"),
-                    AColor.parseColor("#FF111A2D"),
-                    AColor.parseColor("#FF080D19")
+                    AColor.parseColor("#FF501010"),
+                    AColor.parseColor("#FF1B0808"),
+                    AColor.parseColor("#FF080808")
                 )
             ).apply {
                 shape = GradientDrawable.OVAL
@@ -216,7 +218,11 @@ class OverlayService : Service() {
         val line = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(tealInt, purpleInt, tealInt)
+                intArrayOf(
+                    AColor.WHITE,
+                    tealInt,
+                    purpleInt
+                )
             ).apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = lineWidth / 2f
@@ -425,7 +431,6 @@ class OverlayService : Service() {
         label: String,
         done: () -> Unit = {}
     ) {
-        // La grabación solo se inicia o detiene al pulsar Grabar.
         if (label == "Grabar") {
             val newState = !(toggleStates[label] ?: false)
 
@@ -588,15 +593,15 @@ class OverlayService : Service() {
             GradientDrawable.Orientation.TL_BR,
             if (active) {
                 intArrayOf(
-                    AColor.parseColor("#FFFFFFFF"),
-                    AColor.parseColor("#FF35E8FF"),
-                    AColor.parseColor("#FF287DAB")
+                    AColor.WHITE,
+                    AColor.parseColor("#FFFF3030"),
+                    AColor.parseColor("#FF9B1010")
                 )
             } else {
                 intArrayOf(
-                    AColor.parseColor("#FF354765"),
-                    AColor.parseColor("#FF17243C"),
-                    AColor.parseColor("#FF090F1E")
+                    AColor.parseColor("#FF351010"),
+                    AColor.parseColor("#FF1B0A0A"),
+                    AColor.parseColor("#FF090909")
                 )
             }
         ).apply {
@@ -626,9 +631,9 @@ class OverlayService : Service() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
-                    AColor.parseColor("#FF344966"),
-                    AColor.parseColor("#FF17243D"),
-                    AColor.parseColor("#FF0A1122")
+                    AColor.parseColor("#FF351010"),
+                    AColor.parseColor("#FF1C0A0A"),
+                    AColor.parseColor("#FF080808")
                 )
             ).apply {
                 setStroke(
@@ -726,7 +731,6 @@ class OverlayService : Service() {
                 }
             }
 
-            // Grabar cambia de color solo después de la confirmación.
             if (canToggle && label != "Grabar") {
                 val active = toggleStates[label] == true
                 circle.background = circleBg(active, s)
@@ -786,8 +790,8 @@ class OverlayService : Service() {
         val background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                AColor.parseColor("#FF53617D"),
-                AColor.parseColor("#FF202A43")
+                AColor.parseColor("#FF555555"),
+                AColor.parseColor("#FF202020")
             )
         ).apply {
             cornerRadius = thickness / 2f
@@ -798,7 +802,7 @@ class OverlayService : Service() {
             intArrayOf(
                 AColor.WHITE,
                 tealInt,
-                AColor.parseColor("#FF1787B5")
+                AColor.parseColor("#FF9B1010")
             )
         ).apply {
             cornerRadius = thickness / 2f
@@ -843,10 +847,33 @@ class OverlayService : Service() {
     private fun showPanel() {
         val (screenW, screenH) = screenSize()
 
-        val s = minOf(
-            screenW / 1882f,
-            screenH / 836f
-        ) * 0.70f
+        // Detectar orientación automáticamente.
+        val portrait = screenH > screenW
+
+        // Escala independiente para vertical y horizontal.
+        val s = if (portrait) {
+            minOf(
+                screenW / 430f,
+                screenH / 900f
+            ) * 0.96f
+        } else {
+            minOf(
+                screenW / 1882f,
+                screenH / 836f
+            ) * 0.96f
+        }
+
+        val panelWidth = if (portrait) {
+            (430f * s).toInt()
+        } else {
+            (1882f * s).toInt()
+        }
+
+        val panelHeight = if (portrait) {
+            (900f * s).toInt()
+        } else {
+            (836f * s).toInt()
+        }
 
         val defs = listOf(
             -4 to "Edit Keymap",
@@ -897,7 +924,14 @@ class OverlayService : Service() {
         }
 
         val hud = HudRed(this, s)
-        val root = hud.build(items, bright, vol) {
+
+        // Enviar la orientación al HUD.
+        val root = hud.build(
+            items,
+            bright,
+            vol,
+            portrait
+        ) {
             togglePanel()
         }
 
@@ -905,8 +939,8 @@ class OverlayService : Service() {
         msgView = hud.msg
 
         val params = WindowManager.LayoutParams(
-            (1882f * s).toInt(),
-            (836f * s).toInt(),
+            panelWidth,
+            panelHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
