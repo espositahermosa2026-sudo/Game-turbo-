@@ -2,7 +2,6 @@
 package com.tuusuario.gameturbo
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.graphics.PixelFormat
@@ -14,219 +13,109 @@ import android.widget.SeekBar
 import android.widget.TextClock
 import android.widget.TextView
 
-private val HCyan = Color.rgb(53, 239, 255)
-private val HBlue = Color.rgb(22, 140, 255)
-private val HPurple = Color.rgb(179, 76, 255)
+private val HCyan = Color.parseColor("#FF42E9FF")
+private val HBlue = Color.parseColor("#FF318BFF")
+private val HPurple = Color.parseColor("#FFB34CFF")
+private val HDark = Color.parseColor("#FF10213B")
+private val HBlack = Color.parseColor("#FF071225")
 private val HWhite = Color.WHITE
-private val HBlack = Color.rgb(5, 12, 27)
+private val HGray = Color.parseColor("#FF9CB4D2")
 
-private fun neonPath(
-    canvas: Canvas,
-    points: FloatArray,
-    fill: Boolean = false
-) {
-    val path = Path()
-    path.moveTo(points[0], points[1])
-    var i = 2
-    while (i < points.size) {
-        path.lineTo(points[i], points[i + 1])
-        i += 2
+// Paneles con esquinas cortadas y doble borde luminoso
+class HudPanel(
+    private val cut: Float,
+    private val glow: Int = HCyan
+) : Drawable() {
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+
+    private fun makePath(
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float,
+        k: Float
+    ) {
+        path.reset()
+        path.moveTo(l + k, t)
+        path.lineTo(r - k, t)
+        path.lineTo(r, t + k)
+        path.lineTo(r, b - k)
+        path.lineTo(r - k, b)
+        path.lineTo(l + k, b)
+        path.lineTo(l, b - k)
+        path.lineTo(l, t + k)
+        path.close()
     }
-    path.close()
-
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    if (fill) {
-        paint.style = Paint.Style.FILL
-        paint.shader = LinearGradient(
-            0f, 0f, 0f, 836f,
-            intArrayOf(
-                Color.rgb(23, 48, 77),
-                Color.rgb(12, 27, 49),
-                Color.rgb(5, 13, 29)
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawPath(path, paint)
-        paint.shader = null
-    }
-
-    paint.style = Paint.Style.STROKE
-    paint.strokeJoin = Paint.Join.ROUND
-    paint.strokeCap = Paint.Cap.ROUND
-
-    paint.color = HCyan
-    paint.strokeWidth = 17f
-    paint.alpha = 24
-    canvas.drawPath(path, paint)
-
-    paint.strokeWidth = 5f
-    paint.alpha = 255
-    canvas.drawPath(path, paint)
-
-    paint.color = HPurple
-    paint.strokeWidth = 2f
-    paint.alpha = 230
-    canvas.drawPath(path, paint)
-
-    paint.color = HWhite
-    paint.strokeWidth = 1f
-    paint.alpha = 65
-    canvas.drawPath(path, paint)
-}
-
-class HudFrameDrawable : Drawable() {
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        if (b.width() <= 0 || b.height() <= 0) return
+        val l = b.left.toFloat()
+        val t = b.top.toFloat()
+        val r = b.right.toFloat()
+        val bottom = b.bottom.toFloat()
+        val k = cut.coerceAtMost((r - l) / 4f)
 
-        canvas.save()
-        canvas.translate(b.left.toFloat(), b.top.toFloat())
-        canvas.scale(b.width() / 1882f, b.height() / 836f)
+        makePath(l, t, r, bottom, k)
 
-        // FONDO GENERAL
-        val bg = Paint(Paint.ANTI_ALIAS_FLAG)
-        bg.shader = LinearGradient(
-            0f, 0f, 1882f, 836f,
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(
+            l, t, r, bottom,
             intArrayOf(
-                Color.rgb(15, 32, 55),
-                Color.rgb(7, 17, 34),
-                Color.rgb(4, 11, 25)
+                Color.parseColor("#FF1A3453"),
+                Color.parseColor("#FF10213A"),
+                Color.parseColor("#FF09152A")
             ),
             null,
             Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, 0f, 1882f, 836f, bg)
-        bg.shader = null
+        canvas.drawPath(path, p)
+        p.shader = null
 
-        // MARCO EXTERIOR
-        neonPath(canvas, floatArrayOf(
-            105f, 25f, 1775f, 25f,
-            1850f, 90f, 1850f, 735f,
-            1775f, 805f, 105f, 805f,
-            30f, 735f, 30f, 90f
-        ), true)
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.MITER
 
-        // SEGUNDO BORDE EXTERIOR
-        neonPath(canvas, floatArrayOf(
-            110f, 36f, 1770f, 36f,
-            1838f, 96f, 1838f, 730f,
-            1770f, 794f, 110f, 794f,
-            42f, 730f, 42f, 96f
-        ))
+        p.color = glow
+        p.strokeWidth = 15f
+        p.alpha = 24
+        canvas.drawPath(path, p)
 
-        // CABECERA IZQUIERDA
-        neonPath(canvas, floatArrayOf(
-            110f, 43f, 475f, 43f,
-            535f, 95f, 475f, 148f,
-            110f, 148f, 62f, 95f
-        ), true)
+        p.strokeWidth = 5f
+        p.alpha = 255
+        canvas.drawPath(path, p)
 
-        // CABECERA CENTRAL
-        neonPath(canvas, floatArrayOf(
-            720f, 22f, 1160f, 22f,
-            1215f, 92f, 1160f, 160f,
-            720f, 160f, 665f, 92f
-        ), true)
+        p.color = HPurple
+        p.strokeWidth = 2f
+        p.alpha = 210
+        canvas.drawPath(path, p)
 
-        // CONEXIONES SUPERIORES
-        neonPath(canvas, floatArrayOf(
-            475f, 80f, 585f, 80f,
-            645f, 35f, 720f, 35f
-        ))
-        neonPath(canvas, floatArrayOf(
-            1160f, 35f, 1235f, 35f,
-            1300f, 80f, 1405f, 80f
-        ))
-
-        // CABECERA DERECHA
-        neonPath(canvas, floatArrayOf(
-            1405f, 43f, 1770f, 43f,
-            1820f, 95f, 1770f, 148f,
-            1405f, 148f, 1345f, 95f
-        ), true)
-
-        // CONTROLES IZQUIERDOS
-        neonPath(canvas, floatArrayOf(
-            105f, 185f, 480f, 185f,
-            535f, 235f, 535f, 585f,
-            480f, 645f, 105f, 645f,
-            48f, 585f, 48f, 235f
-        ), true)
-
-        // CENTRO
-        neonPath(canvas, floatArrayOf(
-            585f, 185f, 1295f, 185f,
-            1335f, 235f, 1335f, 585f,
-            1295f, 645f, 585f, 645f,
-            545f, 585f, 545f, 235f
-        ), true)
-
-        // DERECHA
-        neonPath(canvas, floatArrayOf(
-            1390f, 185f, 1795f, 185f,
-            1840f, 235f, 1840f, 585f,
-            1795f, 645f, 1390f, 645f,
-            1345f, 585f, 1345f, 235f
-        ), true)
-
-        // TITULOS ANGULARES
-        neonPath(canvas, floatArrayOf(
-            105f, 160f, 385f, 160f,
-            425f, 190f, 385f, 220f,
-            105f, 220f, 65f, 190f
-        ), true)
-
-        neonPath(canvas, floatArrayOf(
-            650f, 160f, 1230f, 160f,
-            1270f, 190f, 1230f, 220f,
-            650f, 220f, 610f, 190f
-        ), true)
-
-        neonPath(canvas, floatArrayOf(
-            1430f, 160f, 1740f, 160f,
-            1780f, 190f, 1740f, 220f,
-            1430f, 220f, 1390f, 190f
-        ), true)
-
-        // PIEZA INFERIOR IZQUIERDA
-        neonPath(canvas, floatArrayOf(
-            125f, 675f, 640f, 675f,
-            700f, 735f, 640f, 790f,
-            125f, 790f, 75f, 735f
-        ), true)
-
-        // PIEZA INFERIOR CENTRAL
-        neonPath(canvas, floatArrayOf(
-            785f, 670f, 1095f, 670f,
-            1150f, 735f, 1095f, 810f,
-            785f, 810f, 730f, 735f
-        ), true)
-
-        // PIEZA INFERIOR DERECHA
-        neonPath(canvas, floatArrayOf(
-            1240f, 675f, 1755f, 675f,
-            1810f, 735f, 1755f, 790f,
-            1240f, 790f, 1185f, 735f
-        ), true)
-
-        // CONEXIONES INFERIORES
-        neonPath(canvas, floatArrayOf(640f, 735f, 730f, 735f))
-        neonPath(canvas, floatArrayOf(1150f, 735f, 1240f, 735f))
-
-        canvas.restore()
+        p.color = HWhite
+        p.strokeWidth = 1f
+        p.alpha = 65
+        canvas.drawLine(l + k, t + 4f, r - k, t + 4f, p)
     }
 
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    override fun setAlpha(alpha: Int) {
+        p.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        p.colorFilter = colorFilter
+        invalidateSelf()
+    }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-class HudTileDrawable(private val s: Float) : Drawable() {
+// Paneles hexagonales para encabezados y zona inferior
+class HudHexDrawable(
+    private val s: Float,
+    private val glow: Int = HCyan
+) : Drawable() {
+
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -236,26 +125,23 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         val t = b.top.toFloat()
         val r = b.right.toFloat()
         val bottom = b.bottom.toFloat()
-        val k = 14f * s
+        val cut = (38f * s).coerceAtMost((r - l) / 3f)
 
         path.reset()
-        path.moveTo(l + k, t)
-        path.lineTo(r - k, t)
-        path.lineTo(r, t + k)
-        path.lineTo(r, bottom - k)
-        path.lineTo(r - k, bottom)
-        path.lineTo(l + k, bottom)
-        path.lineTo(l, bottom - k)
-        path.lineTo(l, t + k)
+        path.moveTo(l + cut, t)
+        path.lineTo(r - cut, t)
+        path.lineTo(r, t + (bottom - t) / 2f)
+        path.lineTo(r - cut, bottom)
+        path.lineTo(l + cut, bottom)
+        path.lineTo(l, t + (bottom - t) / 2f)
         path.close()
 
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(
-            l, t, l, bottom,
+            l, t, r, bottom,
             intArrayOf(
-                Color.rgb(37, 60, 88),
-                Color.rgb(20, 39, 65),
-                Color.rgb(8, 19, 37)
+                Color.parseColor("#FF1A3454"),
+                Color.parseColor("#FF0B172D")
             ),
             null,
             Shader.TileMode.CLAMP
@@ -264,18 +150,17 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         p.shader = null
 
         p.style = Paint.Style.STROKE
-        p.strokeJoin = Paint.Join.ROUND
-        p.strokeWidth = 8f * s
-        p.color = HCyan
-        p.alpha = 35
+        p.color = glow
+        p.strokeWidth = 13f * s
+        p.alpha = 30
         canvas.drawPath(path, p)
 
-        p.strokeWidth = 2.5f * s
+        p.strokeWidth = 4f * s
         p.alpha = 255
         canvas.drawPath(path, p)
 
         p.color = HPurple
-        p.strokeWidth = 1.2f * s
+        p.strokeWidth = 2f * s
         p.alpha = 220
         canvas.drawPath(path, p)
     }
@@ -287,6 +172,122 @@ class HudTileDrawable(private val s: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+// Marco exterior completo
+class HudOuterDrawable(
+    private val s: Float
+) : Drawable() {
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+
+    private fun polygon(
+        canvas: Canvas,
+        points: FloatArray,
+        color: Int,
+        width: Float,
+        alpha: Int
+    ) {
+        path.reset()
+        path.moveTo(points[0] * s, points[1] * s)
+
+        var i = 2
+        while (i < points.size) {
+            path.lineTo(points[i] * s, points[i + 1] * s)
+            i += 2
+        }
+        path.close()
+
+        p.style = Paint.Style.STROKE
+        p.color = color
+        p.strokeWidth = width * s
+        p.alpha = alpha
+        p.strokeJoin = Paint.Join.MITER
+        canvas.drawPath(path, p)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width() / s
+        val h = bounds.height() / s
+
+        canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+
+        // Silueta principal con esquinas diagonales
+        val outer = floatArrayOf(
+            48f, 8f,
+            w - 48f, 8f,
+            w - 8f, 48f,
+            w - 8f, h - 48f,
+            w - 48f, h - 8f,
+            48f, h - 8f,
+            8f, h - 48f,
+            8f, 48f
+        )
+
+        polygon(canvas, outer, HCyan, 7f, 255)
+        polygon(canvas, outer, HPurple, 2f, 210)
+
+        val inner = floatArrayOf(
+            58f, 18f,
+            w - 58f, 18f,
+            w - 18f, 58f,
+            w - 18f, h - 58f,
+            w - 58f, h - 18f,
+            58f, h - 18f,
+            18f, h - 58f,
+            18f, 58f
+        )
+
+        polygon(canvas, inner, HBlue, 3f, 255)
+
+        // Conexiones superiores hacia el encabezado central
+        polygon(
+            canvas,
+            floatArrayOf(
+                460f, 48f, 620f, 48f,
+                680f, 18f, 600f, 82f,
+                520f, 82f
+            ),
+            HCyan, 3f, 220
+        )
+
+        polygon(
+            canvas,
+            floatArrayOf(
+                w - 460f, 48f, w - 620f, 48f,
+                w - 680f, 18f, w - 600f, 82f,
+                w - 520f, 82f
+            ),
+            HCyan, 3f, 220
+        )
+
+        // Líneas decorativas inferiores
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 4f * s
+        p.color = HCyan
+        p.alpha = 230
+
+        canvas.drawLine(
+            90f * s, (h - 34f) * s,
+            (w / 2f - 210f) * s, (h - 34f) * s, p
+        )
+
+        canvas.drawLine(
+            (w / 2f + 210f) * s, (h - 34f) * s,
+            (w - 90f) * s, (h - 34f) * s, p
+        )
+
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+// Medidores RAM, FPS y CPU
 class HudGauges(
     context: Context,
     private val s: Float,
@@ -302,6 +303,7 @@ class HudGauges(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+
         canvas.save()
         canvas.scale(s, s)
 
@@ -325,25 +327,34 @@ class HudGauges(
 
         for (i in 0..2) {
             val cx = centers[i]
+
             oval.set(
-                cx - radius, cy - radius,
-                cx + radius, cy + radius
+                cx - radius,
+                cy - radius,
+                cx + radius,
+                cy + radius
             )
 
             p.style = Paint.Style.STROKE
             p.strokeCap = Paint.Cap.ROUND
             p.strokeWidth = 25f
-            p.color = Color.rgb(35, 48, 72)
+            p.color = Color.parseColor("#FF29334B")
             canvas.drawArc(oval, 135f, 270f, false, p)
 
             p.color = HPurple
-            p.strokeWidth = 3f
+            p.strokeWidth = 4f
             canvas.drawArc(oval, 135f, 270f, false, p)
 
             p.color = HCyan
             p.strokeWidth = 18f
             p.setShadowLayer(18f, 0f, 0f, HCyan)
-            canvas.drawArc(oval, 135f, 270f * values[i], false, p)
+            canvas.drawArc(
+                oval,
+                135f,
+                270f * values[i],
+                false,
+                p
+            )
             p.clearShadowLayer()
 
             p.style = Paint.Style.FILL
@@ -368,10 +379,12 @@ class HudRed(
     private val ctx: Context,
     private val s: Float
 ) {
+
     lateinit var gauges: HudGauges
     lateinit var msg: TextView
 
-    private fun u(v: Float) = (v * s).toInt().coerceAtLeast(1)
+    private fun u(v: Float): Int =
+        (v * s).toInt().coerceAtLeast(1)
 
     private fun add(
         root: FrameLayout,
@@ -388,7 +401,7 @@ class HudRed(
         root.addView(view, lp)
     }
 
-    private fun label(
+    private fun text(
         value: String,
         size: Float,
         color: Int,
@@ -401,9 +414,37 @@ class HudRed(
             size * s
         )
         typeface = Typeface.DEFAULT_BOLD
-        gravity = if (center) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        gravity = if (center) Gravity.CENTER
+        else Gravity.CENTER_VERTICAL or Gravity.START
         includeFontPadding = false
         setShadowLayer(5f * s, 0f, 0f, color)
+    }
+
+    private fun addPanel(
+        root: FrameLayout,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        cut: Float = 25f,
+        color: Int = HCyan
+    ) {
+        val v = View(ctx)
+        v.background = HudPanel(cut * s, color)
+        add(root, v, x, y, w, h)
+    }
+
+    private fun addHex(
+        root: FrameLayout,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        color: Int = HCyan
+    ) {
+        val v = View(ctx)
+        v.background = HudHexDrawable(s, color)
+        add(root, v, x, y, w, h)
     }
 
     private fun addItem(
@@ -415,16 +456,25 @@ class HudRed(
         h: Float
     ) {
         if (item == null) return
-        item.background = HudTileDrawable(s)
+
+        item.background = HudPanel(15f * s, HBlue)
         item.elevation = 10f * s
         add(root, item, x, y, w, h)
     }
 
-    private fun styleBar(bar: SeekBar) {
-        bar.progressTintList = ColorStateList.valueOf(HCyan)
-        bar.thumbTintList = ColorStateList.valueOf(HCyan)
-        bar.progressBackgroundTintList =
-            ColorStateList.valueOf(Color.rgb(43, 57, 79))
+    private fun makeClock(): TextClock {
+        return TextClock(ctx).apply {
+            format12Hour = "hh:mm a"
+            format24Hour = "HH:mm"
+            setTextColor(HWhite)
+            setTextSize(
+                android.util.TypedValue.COMPLEX_UNIT_PX,
+                37f * s
+            )
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setShadowLayer(6f * s, 0f, 0f, HCyan)
+        }
     }
 
     fun build(
@@ -434,47 +484,79 @@ class HudRed(
         portrait: Boolean = false,
         onClose: () -> Unit
     ): FrameLayout {
+        return buildComplete(items, bright, vol)
+    }
 
-        val root = FrameLayout(ctx)
-        root.background = HudFrameDrawable()
-        root.clipChildren = false
-        root.clipToPadding = false
+    private fun buildComplete(
+        items: Map<String, View>,
+        bright: SeekBar,
+        vol: SeekBar
+    ): FrameLayout {
 
-        // RELOJ Y SOL
-        add(root, label("☼", 54f, HCyan, true),
-            90f, 48f, 75f, 85f)
-
-        val clock = TextClock(ctx).apply {
-            format12Hour = "hh:mm a"
-            format24Hour = "HH:mm"
-            setTextColor(HWhite)
-            setTextSize(
-                android.util.TypedValue.COMPLEX_UNIT_PX,
-                40f * s
-            )
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+        val root = FrameLayout(ctx).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
         }
-        add(root, clock, 175f, 48f, 330f, 85f)
 
-        // TITULOS SUPERIORES
-        add(root, label("GAME PLAY", 38f, HWhite, true),
-            720f, 28f, 440f, 120f)
+        // Fondo general
+        val background = View(ctx).apply {
+            setBackgroundColor(Color.parseColor("#E8071429"))
+        }
+        add(root, background, 0f, 0f, 1882f, 836f)
 
-        add(root, label("GAME SPACE   ⊕", 31f, HWhite, true),
-            1370f, 48f, 415f, 85f)
+        // Marco exterior con sus líneas y conexiones
+        val outer = View(ctx).apply {
+            background = HudOuterDrawable(s)
+        }
+        add(root, outer, 0f, 0f, 1882f, 836f)
 
-        // ENCABEZADOS
-        add(root, label("⌘  CONTROLS", 23f, HCyan, true),
-            80f, 160f, 455f, 58f)
+        // Líneas interiores del marco
+        addPanel(root, 38f, 24f, 1806f, 788f, 42f, HBlue)
 
-        add(root, label("◉  PERFORMANCE", 23f, HCyan, true),
-            585f, 160f, 715f, 58f)
+        // ───── ENCABEZADOS SUPERIORES ─────
 
-        add(root, label("✧  QUICK ACTIONS", 23f, HPurple, true),
-            1340f, 160f, 455f, 58f)
+        addHex(root, 65f, 38f, 475f, 125f, HCyan)
+        addHex(root, 680f, 24f, 520f, 145f, HPurple)
+        addHex(root, 1340f, 38f, 475f, 125f, HCyan)
 
-        // BOTONES IZQUIERDOS
+        // Reloj y símbolo
+        val sun = text("☼", 48f, HCyan, true)
+        add(root, sun, 92f, 65f, 65f, 70f)
+
+        add(root, makeClock(), 175f, 57f, 315f, 80f)
+
+        // Título central
+        val title = text("GAME PLAY", 38f, HWhite, true)
+        title.setShadowLayer(9f * s, 0f, 0f, HCyan)
+        add(root, title, 735f, 48f, 410f, 90f)
+
+        // Encabezado derecho
+        val gameSpace = text("GAME SPACE  ⊕", 32f, HWhite, true)
+        add(root, gameSpace, 1390f, 55f, 390f, 85f)
+
+        // ───── PANELES PRINCIPALES ─────
+
+        addPanel(root, 62f, 180f, 500f, 475f, 36f)
+        addPanel(root, 570f, 180f, 780f, 475f, 36f)
+        addPanel(root, 1358f, 180f, 465f, 475f, 36f)
+
+        // Encabezados de las tres zonas
+        addHex(root, 82f, 175f, 385f, 65f, HCyan)
+        addHex(root, 755f, 165f, 420f, 58f, HPurple)
+        addHex(root, 1390f, 175f, 385f, 65f, HPurple)
+
+        val controlsTitle = text("⌘ CONTROLS", 23f, HCyan, true)
+        add(root, controlsTitle, 105f, 181f, 340f, 52f)
+
+        val performanceTitle = text("◉ PERFORMANCE", 23f, HPurple, true)
+        add(root, performanceTitle, 790f, 170f, 350f, 48f)
+
+        val actionsTitle = text("✧ QUICK ACTIONS", 23f, HPurple, true)
+        add(root, actionsTitle, 1415f, 181f, 340f, 52f)
+
+        // ───── BOTONES IZQUIERDOS ─────
+
         val names = listOf(
             "Edit Keymap",
             "Girar pantalla",
@@ -489,93 +571,127 @@ class HudRed(
         names.forEachIndexed { i, name ->
             val col = i % 2
             val row = i / 2
+
+            val x = if (col == 0) 100f else 325f
+            val y = 255f + row * 95f
+
             addItem(
                 root,
                 items[name],
-                if (col == 0) 85f else 310f,
-                245f + row * 96f,
-                215f,
+                x,
+                y,
+                210f,
                 82f
             )
         }
 
-        // IMAGEN CENTRAL
+        // ───── IMAGEN CENTRAL ─────
+
+        addPanel(root, 585f, 205f, 750f, 430f, 30f, HBlue)
+
         val banner = ImageView(ctx).apply {
             setImageResource(R.drawable.gameplay_personaje_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.96f
         }
-        add(root, banner, 590f, 230f, 705f, 390f)
+        add(root, banner, 605f, 220f, 710f, 400f)
 
-        // OSCURECIDO SUAVE SOBRE LA IMAGEN
+        // Sombra para que los medidores resalten
         val shade = View(ctx).apply {
-            setBackgroundColor(Color.parseColor("#33061020"))
+            setBackgroundColor(Color.parseColor("#33030B20"))
         }
-        add(root, shade, 590f, 230f, 705f, 390f)
+        add(root, shade, 605f, 220f, 710f, 400f)
 
-        // MEDIDORES CENTRALES
+        // Medidores sobre la imagen
         gauges = HudGauges(ctx, s)
-        add(root, gauges, 590f, 205f, 690f, 430f)
+        add(root, gauges, 615f, 225f, 690f, 410f)
 
-        // DECORACION INFERIOR CENTRAL
-        add(root, label("▣", 38f, HCyan, true),
-            650f, 555f, 70f, 65f)
-        add(root, label("✦", 42f, HPurple, true),
-            915f, 555f, 70f, 65f)
-        add(root, label("▣", 38f, HCyan, true),
-            1170f, 555f, 70f, 65f)
+        // ───── PANEL DERECHO ─────
 
-        // TARJETA DERECHA
-        val rightBanner = ImageView(ctx).apply {
+        addPanel(root, 1375f, 255f, 430f, 380f, 25f, HPurple)
+
+        val promoImage = ImageView(ctx).apply {
             setImageResource(R.drawable.gameplay_personaje_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.95f
         }
-        add(root, rightBanner, 1350f, 245f, 430f, 175f)
+        add(root, promoImage, 1390f, 265f, 400f, 195f)
 
-        val rightShade = View(ctx).apply {
-            setBackgroundColor(Color.parseColor("#55061020"))
+        val promoShade = View(ctx).apply {
+            setBackgroundColor(Color.parseColor("#55030A20"))
         }
-        add(root, rightShade, 1350f, 245f, 430f, 175f)
+        add(root, promoShade, 1390f, 265f, 400f, 195f)
 
-        add(root, label("GAME PLAY", 32f, HCyan),
-            1380f, 285f, 360f, 45f)
+        val promoTitle = text("GAME PLAY", 30f, HCyan)
+        add(root, promoTitle, 1420f, 310f, 330f, 48f)
 
-        add(root, label("PLAY HARDER", 24f, HWhite),
-            1380f, 335f, 360f, 40f)
+        val promoSubtitle = text("PLAY HARDER", 24f, HWhite)
+        add(root, promoSubtitle, 1420f, 355f, 330f, 42f)
 
-        // ACCIONES DERECHAS
-        addItem(root, items["Grabar"],
-            1350f, 440f, 430f, 85f)
+        addItem(
+            root,
+            items["Grabar"],
+            1390f,
+            475f,
+            400f,
+            75f
+        )
 
-        addItem(root, items["Apps flotantes"],
-            1350f, 535f, 430f, 85f)
+        addItem(
+            root,
+            items["Apps flotantes"],
+            1390f,
+            560f,
+            400f,
+            75f
+        )
 
-        // BRILLO INFERIOR
-        add(root, label("☼", 55f, HCyan, true),
-            105f, 690f, 90f, 90f)
+        // ───── ZONA INFERIOR ─────
 
-        add(root, label("Brillo", 24f, HCyan),
-            205f, 685f, 120f, 35f)
+        addHex(root, 85f, 675f, 630f, 125f, HCyan)
+        addHex(root, 765f, 665f, 350f, 145f, HPurple)
+        addHex(root, 1165f, 675f, 630f, 125f, HCyan)
 
-        styleBar(bright)
-        add(root, bright, 245f, 735f, 390f, 45f)
+        // Brillo
+        val brightnessIcon = text("☼", 48f, HCyan, true)
+        add(root, brightnessIcon, 115f, 700f, 75f, 70f)
 
-        // TITULO INFERIOR CENTRAL
-        add(root, label("GAME PLAY", 34f, HWhite, true),
-            755f, 680f, 370f, 120f)
+        val brightnessLabel = text("Brillo", 24f, HCyan)
+        add(root, brightnessLabel, 220f, 685f, 220f, 40f)
 
-        // VOLUMEN INFERIOR
-        add(root, label("◖))", 43f, HPurple, true),
-            1215f, 690f, 100f, 90f)
+        add(
+            root,
+            bright,
+            245f,
+            735f,
+            400f,
+            42f
+        )
 
-        add(root, label("Volumen", 24f, HPurple),
-            1330f, 685f, 150f, 35f)
+        // Volumen
+        val volumeIcon = text("◖))", 38f, HPurple, true)
+        add(root, volumeIcon, 1190f, 700f, 90f, 70f)
 
-        styleBar(vol)
-        add(root, vol, 1390f, 735f, 365f, 45f)
+        val volumeLabel = text("Volumen", 24f, HPurple)
+        add(root, volumeLabel, 1320f, 685f, 230f, 40f)
 
-        // MENSAJE
-        msg = label("", 18f, HCyan, true)
-        add(root, msg, 700f, 815f, 500f, 20f)
+        add(
+            root,
+            vol,
+            1320f,
+            735f,
+            400f,
+            42f
+        )
+
+        // Título inferior central
+        val bottomTitle = text("GAME PLAY", 34f, HWhite, true)
+        bottomTitle.setShadowLayer(8f * s, 0f, 0f, HCyan)
+        add(root, bottomTitle, 800f, 690f, 280f, 90f)
+
+        // Mensajes de estado
+        msg = text("", 19f, HCyan, true)
+        add(root, msg, 710f, 805f, 460f, 25f)
 
         return root
     }
