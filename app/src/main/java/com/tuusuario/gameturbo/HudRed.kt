@@ -2,9 +2,9 @@
 package com.tuusuario.gameturbo
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.View
@@ -22,7 +22,9 @@ private val HBlack = Color.parseColor("#FF080F20")
 private val HWhite = Color.WHITE
 private val HGray = Color.parseColor("#FF9BAAC4")
 
+// MARCO ANGULAR PRINCIPAL
 class HudPanel(private val cut: Float) : Drawable() {
+
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -49,9 +51,9 @@ class HudPanel(private val cut: Float) : Drawable() {
         p.shader = LinearGradient(
             l, t, r, bot,
             intArrayOf(
-                Color.parseColor("#FF172943"),
+                Color.parseColor("#FF152D4A"),
                 Color.parseColor("#FF101B32"),
-                HBlack
+                Color.parseColor("#FF070E1D")
             ),
             null,
             Shader.TileMode.CLAMP
@@ -59,24 +61,28 @@ class HudPanel(private val cut: Float) : Drawable() {
         c.drawPath(path, p)
         p.shader = null
 
+        // Resplandor exterior
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 20f
+        p.strokeWidth = 22f
         p.color = HCyan
-        p.alpha = 25
+        p.alpha = 24
         c.drawPath(path, p)
 
+        // Borde cian
         p.strokeWidth = 5f
+        p.color = HCyan
         p.alpha = 255
         c.drawPath(path, p)
 
+        // Borde morado
+        p.strokeWidth = 2.5f
         p.color = HPurple
-        p.strokeWidth = 2f
-        p.alpha = 210
+        p.alpha = 230
         c.drawPath(path, p)
 
         p.color = HWhite
         p.strokeWidth = 1f
-        p.alpha = 70
+        p.alpha = 65
         c.drawLine(l + k, t + 4f, r - k, t + 4f, p)
     }
 
@@ -94,7 +100,9 @@ class HudPanel(private val cut: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+// BOTONES ANGULARES
 class HudTileDrawable(private val s: Float) : Drawable() {
+
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -104,7 +112,7 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         val t = b.top.toFloat()
         val r = b.right.toFloat()
         val bot = b.bottom.toFloat()
-        val k = 12f * s
+        val k = 13f * s
 
         path.reset()
         path.moveTo(l + k, t)
@@ -121,9 +129,9 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         p.shader = LinearGradient(
             l, t, l, bot,
             intArrayOf(
-                Color.parseColor("#FF253B59"),
-                Color.parseColor("#FF14233B"),
-                Color.parseColor("#FF0B1529")
+                Color.parseColor("#FF263D5D"),
+                Color.parseColor("#FF172943"),
+                Color.parseColor("#FF0B1426")
             ),
             null,
             Shader.TileMode.CLAMP
@@ -132,9 +140,9 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         p.shader = null
 
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 9f * s
+        p.strokeWidth = 10f * s
         p.color = HCyan
-        p.alpha = 30
+        p.alpha = 25
         c.drawPath(path, p)
 
         p.strokeWidth = 2.5f * s
@@ -143,7 +151,7 @@ class HudTileDrawable(private val s: Float) : Drawable() {
 
         p.color = HPurple
         p.strokeWidth = 1.5f * s
-        p.alpha = 180
+        p.alpha = 190
         c.drawPath(path, p)
     }
 
@@ -154,6 +162,7 @@ class HudTileDrawable(private val s: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+// MEDIDORES CENTRALES
 class HudGauges(
     context: Context,
     private val s: Float,
@@ -286,8 +295,35 @@ class HudRed(
         setShadowLayer(5f * s, 0f, 0f, HCyan)
     }
 
-    private fun panelBackground() =
-        HudPanel(20f * s)
+    private fun panel(
+        root: FrameLayout,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        cut: Float = 25f
+    ) {
+        val v = View(ctx).apply {
+            background = HudPanel(cut * s)
+            elevation = 8f * s
+        }
+        add(root, v, x, y, w, h)
+    }
+
+    private fun line(
+        root: FrameLayout,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        color: Int
+    ) {
+        val v = View(ctx).apply {
+            setBackgroundColor(color)
+            alpha = 0.85f
+        }
+        add(root, v, x, y, w, h)
+    }
 
     private fun section(
         root: FrameLayout,
@@ -297,7 +333,7 @@ class HudRed(
         w: Float
     ) {
         val v = text(title, 23f, HCyan, true)
-        v.background = panelBackground()
+        v.background = HudPanel(20f * s)
         add(root, v, x, y, w, 48f)
     }
 
@@ -316,20 +352,11 @@ class HudRed(
         add(root, item, x, y, w, h)
     }
 
-    private fun decorativeLine(
-        root: FrameLayout,
-        x: Float,
-        y: Float,
-        w: Float,
-        h: Float,
-        color: Int,
-        alphaValue: Int = 220
-    ) {
-        val line = View(ctx).apply {
-            setBackgroundColor(color)
-            alpha = alphaValue / 255f
-        }
-        add(root, line, x, y, w, h)
+    private fun styleSeekBar(seek: SeekBar) {
+        seek.progressTintList = ColorStateList.valueOf(HCyan)
+        seek.thumbTintList = ColorStateList.valueOf(HCyan)
+        seek.progressBackgroundTintList =
+            ColorStateList.valueOf(Color.parseColor("#FF34445D"))
     }
 
     fun build(
@@ -339,10 +366,11 @@ class HudRed(
         portrait: Boolean = false,
         onClose: () -> Unit
     ): FrameLayout {
-        return buildCompact(items, bright, vol)
+
+        return buildLandscape(items, bright, vol)
     }
 
-    private fun buildCompact(
+    private fun buildLandscape(
         items: Map<String, View>,
         bright: SeekBar,
         vol: SeekBar
@@ -353,73 +381,66 @@ class HudRed(
         root.clipChildren = false
         root.clipToPadding = false
 
-        // Marco exterior
-        val outer = View(ctx).apply {
-            background = HudPanel(38f * s)
-            elevation = 18f * s
-        }
-        add(root, outer, 8f, 8f, 1866f, 820f)
+        // MARCO EXTERIOR
+        panel(root, 8f, 8f, 1866f, 820f, 48f)
+        panel(root, 20f, 20f, 1842f, 796f, 42f)
 
-        // Marco interior
-        val inner = View(ctx).apply {
-            background = HudPanel(30f * s)
-        }
-        add(root, inner, 18f, 18f, 1846f, 800f)
+        // DETALLES DEL MARCO
+        line(root, 95f, 26f, 400f, 4f, HCyan)
+        line(root, 1380f, 26f, 400f, 4f, HPurple)
+        line(root, 95f, 805f, 480f, 3f, HPurple)
+        line(root, 1300f, 805f, 480f, 3f, HCyan)
 
-        // Bordes decorativos superiores e inferiores
-        decorativeLine(root, 100f, 22f, 420f, 3f, HCyan)
-        decorativeLine(root, 1360f, 22f, 390f, 3f, HPurple)
-        decorativeLine(root, 100f, 810f, 500f, 2f, HPurple)
-        decorativeLine(root, 1250f, 810f, 500f, 2f, HCyan)
+        line(root, 28f, 90f, 4f, 100f, HCyan)
+        line(root, 1850f, 90f, 4f, 100f, HPurple)
+        line(root, 28f, 650f, 4f, 100f, HPurple)
+        line(root, 1850f, 650f, 4f, 100f, HCyan)
 
-        // Esquinas decorativas
-        decorativeLine(root, 28f, 65f, 4f, 120f, HCyan)
-        decorativeLine(root, 1850f, 65f, 4f, 120f, HPurple)
-        decorativeLine(root, 28f, 650f, 4f, 120f, HPurple)
-        decorativeLine(root, 1850f, 650f, 4f, 120f, HCyan)
+        // CABECERA IZQUIERDA: RELOJ
+        panel(root, 65f, 35f, 475f, 115f, 35f)
 
-        // Encabezado: reloj
+        val sun = text("☼", 54f, HCyan, true)
+        add(root, sun, 95f, 48f, 75f, 85f)
+
         val clock = TextClock(ctx).apply {
             format12Hour = "hh:mm a"
             format24Hour = "HH:mm"
             setTextColor(HWhite)
             setTextSize(
                 android.util.TypedValue.COMPLEX_UNIT_PX,
-                42f * s
+                40f * s
             )
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        add(root, clock, 90f, 30f, 300f, 65f)
+        add(root, clock, 175f, 48f, 330f, 85f)
 
-        // Título central
-        val title = text("GAME PLAY", 38f, HCyan, true)
-        add(root, title, 690f, 20f, 500f, 65f)
+        // CABECERA CENTRAL
+        panel(root, 720f, 20f, 440f, 135f, 55f)
 
-        // Encabezado derecho
-        val gameSpace = text("GAME SPACE", 30f, HPurple, true)
-        add(root, gameSpace, 1450f, 25f, 300f, 60f)
+        val title = text("GAME PLAY", 38f, HWhite, true)
+        add(root, title, 750f, 35f, 380f, 95f)
 
-        decorativeLine(root, 700f, 90f, 480f, 2f, HCyan)
-        decorativeLine(root, 1450f, 90f, 300f, 2f, HPurple)
+        // CABECERA DERECHA
+        panel(root, 1340f, 35f, 475f, 115f, 35f)
 
-        // Títulos de las tres zonas
-        section(root, "CONTROLES", 100f, 100f, 440f)
-        section(root, "PERFORMANCE", 590f, 100f, 700f)
-        section(root, "QUICK ACTIONS", 1330f, 100f, 450f)
+        val gameSpace = text("GAME SPACE   ⊕", 32f, HWhite, true)
+        add(root, gameSpace, 1370f, 48f, 415f, 85f)
+
+        // ZONAS PRINCIPALES
+        section(root, "⌘  CONTROLS", 80f, 160f, 455f)
+        section(root, "◉  PERFORMANCE", 585f, 160f, 715f)
+        section(root, "✧  QUICK ACTIONS", 1340f, 160f, 455f)
 
         // PANEL IZQUIERDO
-        val controlsFrame = View(ctx).apply {
-            background = HudPanel(30f * s)
-            elevation = 12f * s
-        }
-        add(root, controlsFrame, 90f, 155f, 460f, 390f)
+        panel(root, 65f, 215f, 480f, 425f, 38f)
 
-        decorativeLine(root, 125f, 160f, 390f, 3f, HCyan)
-        decorativeLine(root, 125f, 530f, 390f, 2f, HPurple)
-        decorativeLine(root, 100f, 185f, 5f, 325f, HCyan)
+        line(root, 95f, 220f, 415f, 3f, HCyan)
+        line(root, 95f, 630f, 415f, 3f, HPurple)
+        line(root, 72f, 250f, 4f, 350f, HCyan)
 
-        val names = listOf(
+        // BOTONES IZQUIERDOS: DOS COLUMNAS
+        val controlNames = listOf(
             "Edit Keymap",
             "Girar pantalla",
             "Alto rend.",
@@ -430,102 +451,137 @@ class HudRed(
             "Info real"
         )
 
-        names.forEachIndexed { i, name ->
+        controlNames.forEachIndexed { i, name ->
             val col = i % 2
             val row = i / 2
 
-            val x = if (col == 0) 115f else 330f
-            val y = 175f + row * 88f
+            val x = if (col == 0) 85f else 310f
+            val y = 245f + row * 96f
 
             addItem(
                 root,
                 items[name],
                 x,
                 y,
-                200f,
-                76f
+                215f,
+                82f
             )
         }
 
         // PANEL CENTRAL
-        val centerFrame = View(ctx).apply {
-            background = HudPanel(30f * s)
-            elevation = 10f * s
-        }
-        add(root, centerFrame, 580f, 155f, 720f, 390f)
+        panel(root, 570f, 215f, 745f, 425f, 38f)
 
-        // Imagen del personaje
+        // IMAGEN CENTRAL DEL PERSONAJE
         val banner = ImageView(ctx).apply {
             setImageResource(R.drawable.gameplay_personaje_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            alpha = 0.92f
+            alpha = 0.96f
         }
-        add(root, banner, 600f, 175f, 680f, 350f)
+        add(root, banner, 590f, 230f, 705f, 390f)
 
-        // Sombra para los medidores
+        // SOMBRA DE LA IMAGEN
         val shade = View(ctx).apply {
-            setBackgroundColor(Color.parseColor("#66061020"))
+            setBackgroundColor(Color.parseColor("#44061020"))
         }
-        add(root, shade, 600f, 175f, 680f, 350f)
+        add(root, shade, 590f, 230f, 705f, 390f)
 
-        // Medidores encima de la imagen
+        // MEDIDORES
         val gg = HudGauges(ctx, s)
         gauges = gg
-        add(root, gg, 590f, 115f, 690f, 430f)
+        add(root, gg, 590f, 205f, 690f, 430f)
+
+        // DETALLES INFERIORES CENTRALES
+        val leftMark = text("▣", 38f, HCyan, true)
+        add(root, leftMark, 650f, 555f, 70f, 65f)
+
+        val centerMark = text("✦", 42f, HPurple, true)
+        add(root, centerMark, 915f, 555f, 70f, 65f)
+
+        val rightMark = text("▣", 38f, HCyan, true)
+        add(root, rightMark, 1170f, 555f, 70f, 65f)
 
         // PANEL DERECHO
-        val actionsFrame = View(ctx).apply {
-            background = HudPanel(30f * s)
-            elevation = 10f * s
+        panel(root, 1325f, 215f, 480f, 425f, 38f)
+
+        line(root, 1350f, 220f, 420f, 3f, HPurple)
+        line(root, 1350f, 630f, 420f, 3f, HCyan)
+
+        // TARJETA GAME PLAY DERECHA
+        val rightBanner = ImageView(ctx).apply {
+            setImageResource(R.drawable.gameplay_personaje_banner)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.9f
         }
-        add(root, actionsFrame, 1320f, 155f, 460f, 390f)
+        add(root, rightBanner, 1350f, 245f, 430f, 175f)
 
-        decorativeLine(root, 1350f, 160f, 400f, 3f, HPurple)
-        decorativeLine(root, 1350f, 530f, 400f, 2f, HCyan)
+        val rightShade = View(ctx).apply {
+            setBackgroundColor(Color.parseColor("#77061020"))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#77061020"))
+                setStroke(u(2f), HPurple)
+                cornerRadius = u(15f).toFloat()
+            }
+        }
+        add(root, rightShade, 1350f, 245f, 430f, 175f)
 
+        val rightTitle = text("GAME PLAY", 32f, HCyan)
+        add(root, rightTitle, 1380f, 285f, 360f, 45f)
+
+        val rightSubtitle = text("PLAY HARDER", 24f, HWhite)
+        add(root, rightSubtitle, 1380f, 335f, 360f, 40f)
+
+        // BOTONES DERECHOS
         addItem(
             root,
             items["Grabar"],
-            1340f,
-            205f,
+            1350f,
+            440f,
             430f,
-            90f
+            85f
         )
 
         addItem(
             root,
             items["Apps flotantes"],
-            1340f,
-            335f,
+            1350f,
+            535f,
             430f,
-            90f
+            85f
         )
 
-        // PANEL INFERIOR: BRILLO
-        section(root, "BRILLO", 120f, 650f, 600f)
+        // PANEL INFERIOR IZQUIERDO: BRILLO
+        panel(root, 85f, 680f, 600f, 120f, 42f)
 
-        val brightFrame = View(ctx).apply {
-            background = HudPanel(18f * s)
-        }
-        add(root, brightFrame, 120f, 700f, 600f, 65f)
-        add(root, bright, 145f, 710f, 540f, 45f)
+        val sunBottom = text("☼", 55f, HCyan, true)
+        add(root, sunBottom, 105f, 690f, 90f, 90f)
 
-        // PANEL INFERIOR: VOLUMEN
-        section(root, "VOLUMEN", 1160f, 650f, 600f)
+        val brightTitle = text("Brillo", 24f, HCyan)
+        add(root, brightTitle, 205f, 685f, 120f, 35f)
 
-        val volFrame = View(ctx).apply {
-            background = HudPanel(18f * s)
-        }
-        add(root, volFrame, 1160f, 700f, 600f, 65f)
-        add(root, vol, 1185f, 710f, 540f, 45f)
+        styleSeekBar(bright)
+        add(root, bright, 245f, 735f, 390f, 45f)
 
-        // Mensaje de estado
-        msg = text("", 20f, HCyan, true)
-        add(root, msg, 700f, 770f, 500f, 30f)
+        // PANEL INFERIOR CENTRAL
+        panel(root, 755f, 675f, 370f, 135f, 55f)
 
-        // Indicadores decorativos inferiores
-        decorativeLine(root, 740f, 815f, 120f, 3f, HCyan)
-        decorativeLine(root, 900f, 815f, 120f, 3f, HPurple)
+        val bottomTitle = text("GAME PLAY", 34f, HWhite, true)
+        add(root, bottomTitle, 785f, 690f, 310f, 100f)
+
+        // PANEL INFERIOR DERECHO: VOLUMEN
+        panel(root, 1195f, 680f, 600f, 120f, 42f)
+
+        val volumeIcon = text("◖))", 43f, HPurple, true)
+        add(root, volumeIcon, 1215f, 690f, 100f, 90f)
+
+        val volumeTitle = text("Volumen", 24f, HPurple)
+        add(root, volumeTitle, 1330f, 685f, 150f, 35f)
+
+        styleSeekBar(vol)
+        add(root, vol, 1390f, 735f, 365f, 45f)
+
+        // MENSAJES DE ESTADO
+        msg = text("", 18f, HCyan, true)
+        add(root, msg, 700f, 815f, 500f, 20f)
 
         return root
     }
