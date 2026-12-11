@@ -27,190 +27,219 @@ private fun hudPath(
     b: Float,
     cut: Float
 ): Path {
+    val k = cut.coerceAtMost((r - l) / 2f)
+        .coerceAtMost((b - t) / 2f)
+
     return Path().apply {
-        moveTo(l + cut, t)
-        lineTo(r - cut, t)
-        lineTo(r, t + cut)
-        lineTo(r, b - cut)
-        lineTo(r - cut, b)
-        lineTo(l + cut, b)
-        lineTo(l, b - cut)
-        lineTo(l, t + cut)
+        moveTo(l + k, t)
+        lineTo(r - k, t)
+        lineTo(r, t + k)
+        lineTo(r, b - k)
+        lineTo(r - k, b)
+        lineTo(l + k, b)
+        lineTo(l, b - k)
+        lineTo(l, t + k)
         close()
     }
 }
 
-/* MARCO EXTERIOR COMPLETO */
+/* MARCO EXTERIOR FUTURISTA */
 
 class HudOuterDrawable(private val s: Float) : Drawable() {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
-    private fun outline(
-        canvas: Canvas,
+    private fun makeOuter(
         l: Float,
         t: Float,
         r: Float,
-        b: Float,
-        cut: Float,
+        b: Float
+    ): Path {
+        val a = 42f * s
+        val c = 85f * s
+        val d = 125f * s
+        val top = 35f * s
+        val bottom = 38f * s
+
+        return Path().apply {
+            moveTo(l + a, t + top)
+            lineTo(l + c, t + top)
+            lineTo(l + d, t)
+            lineTo(l + 570f * s, t)
+            lineTo(l + 625f * s, t + 24f * s)
+            lineTo(r - 625f * s, t + 24f * s)
+            lineTo(r - 570f * s, t)
+            lineTo(r - d, t)
+            lineTo(r - c, t + top)
+            lineTo(r - a, t + top)
+            lineTo(r, t + 82f * s)
+            lineTo(r, b - 105f * s)
+            lineTo(r - 38f * s, b - 105f * s)
+            lineTo(r - 82f * s, b - 65f * s)
+            lineTo(r - 330f * s, b - 65f * s)
+            lineTo(r - 370f * s, b - bottom)
+            lineTo(r - 650f * s, b - bottom)
+            lineTo(r - 700f * s, b)
+            lineTo(l + 700f * s, b)
+            lineTo(l + 650f * s, b - bottom)
+            lineTo(l + 370f * s, b - bottom)
+            lineTo(l + 330f * s, b - 65f * s)
+            lineTo(l + 82f * s, b - 65f * s)
+            lineTo(l + 38f * s, b - 105f * s)
+            lineTo(l, b - 105f * s)
+            lineTo(l, t + 82f * s)
+            close()
+        }
+    }
+
+    private fun drawStroke(
+        canvas: Canvas,
+        shape: Path,
         color: Int,
         width: Float,
         alpha: Int
     ) {
-        path.set(hudPath(l, t, r, b, cut))
         p.style = Paint.Style.STROKE
         p.shader = null
-        p.strokeJoin = Paint.Join.ROUND
-        p.strokeCap = Paint.Cap.ROUND
         p.color = color
         p.strokeWidth = width
         p.alpha = alpha
-        canvas.drawPath(path, p)
+        p.strokeJoin = Paint.Join.BEVEL
+        p.strokeCap = Paint.Cap.SQUARE
+        canvas.drawPath(shape, p)
     }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        val l = b.left.toFloat()
-        val t = b.top.toFloat()
-        val r = b.right.toFloat()
-        val bottom = b.bottom.toFloat()
+        val l = b.left.toFloat() + 12f * s
+        val t = b.top.toFloat() + 12f * s
+        val r = b.right.toFloat() - 12f * s
+        val bottom = b.bottom.toFloat() - 12f * s
 
-        val inset = 12f * s
-
-        path.set(
-            hudPath(
-                l + inset,
-                t + inset,
-                r - inset,
-                bottom - inset,
-                68f * s
-            )
-        )
+        val outer = makeOuter(l, t, r, bottom)
 
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(
             l, t, r, bottom,
             intArrayOf(
-                Color.rgb(21, 43, 69),
-                Color.rgb(12, 27, 48),
-                Color.rgb(5, 14, 30)
+                Color.rgb(22, 48, 77),
+                Color.rgb(12, 29, 52),
+                Color.rgb(5, 13, 29)
             ),
             null,
             Shader.TileMode.CLAMP
         )
         p.alpha = 255
-        canvas.drawPath(path, p)
+        canvas.drawPath(outer, p)
         p.shader = null
 
-        // Resplandor exterior
-        outline(
-            canvas, l + 10f * s, t + 10f * s,
-            r - 10f * s, bottom - 10f * s,
-            68f * s, HCyan, 22f * s, 28
-        )
+        // Halo exterior
+        drawStroke(canvas, outer, HCyan, 20f * s, 35)
 
-        // Contorno principal cian
-        outline(
-            canvas, l + 10f * s, t + 10f * s,
-            r - 10f * s, bottom - 10f * s,
-            68f * s, HCyan, 6f * s, 255
-        )
+        // Marco principal
+        drawStroke(canvas, outer, HCyan, 5f * s, 255)
 
-        // Contorno morado exterior
-        outline(
-            canvas, l + 19f * s, t + 19f * s,
-            r - 19f * s, bottom - 19f * s,
-            62f * s, HPurple, 2.5f * s, 210
+        // Segundo marco desplazado
+        val inner = makeOuter(
+            l + 12f * s,
+            t + 12f * s,
+            r - 12f * s,
+            bottom - 12f * s
         )
+        drawStroke(canvas, inner, HPurple, 2.5f * s, 220)
 
-        // Contorno azul interior
-        outline(
-            canvas, l + 27f * s, t + 27f * s,
-            r - 27f * s, bottom - 27f * s,
-            55f * s, HBlue, 2f * s, 190
+        // Línea azul interior
+        val innerBlue = makeOuter(
+            l + 22f * s,
+            t + 22f * s,
+            r - 22f * s,
+            bottom - 22f * s
         )
+        drawStroke(canvas, innerBlue, HBlue, 1.8f * s, 190)
 
         p.style = Paint.Style.STROKE
         p.shader = null
-        p.strokeCap = Paint.Cap.ROUND
-        p.strokeJoin = Paint.Join.ROUND
+        p.strokeCap = Paint.Cap.SQUARE
+        p.strokeJoin = Paint.Join.BEVEL
 
-        // Conexiones angulares de la cabecera izquierda
+        // Detalles de la parte superior
+        p.color = HCyan
+        p.strokeWidth = 4f * s
+        p.alpha = 240
+
+        canvas.drawLine(
+            l + 455f * s, t + 42f * s,
+            l + 535f * s, t + 5f * s, p
+        )
+        canvas.drawLine(
+            l + 535f * s, t + 5f * s,
+            l + 660f * s, t + 5f * s, p
+        )
+        canvas.drawLine(
+            r - 455f * s, t + 42f * s,
+            r - 535f * s, t + 5f * s, p
+        )
+        canvas.drawLine(
+            r - 535f * s, t + 5f * s,
+            r - 660f * s, t + 5f * s, p
+        )
+
+        // Líneas moradas de cabecera
+        p.color = HPurple
+        p.strokeWidth = 3f * s
+        p.alpha = 230
+
+        canvas.drawLine(
+            l + 90f * s, t + 100f * s,
+            l + 175f * s, t + 35f * s, p
+        )
+        canvas.drawLine(
+            r - 90f * s, t + 100f * s,
+            r - 175f * s, t + 35f * s, p
+        )
+
+        // Detalles laterales
+        p.color = HBlue
+        p.strokeWidth = 4f * s
+        p.alpha = 220
+
+        canvas.drawLine(
+            l + 3f * s, t + 170f * s,
+            l + 30f * s, t + 145f * s, p
+        )
+        canvas.drawLine(
+            l + 3f * s, bottom - 170f * s,
+            l + 30f * s, bottom - 145f * s, p
+        )
+        canvas.drawLine(
+            r - 3f * s, t + 170f * s,
+            r - 30f * s, t + 145f * s, p
+        )
+        canvas.drawLine(
+            r - 3f * s, bottom - 170f * s,
+            r - 30f * s, bottom - 145f * s, p
+        )
+
+        // Detalles inferiores
         p.color = HCyan
         p.strokeWidth = 4f * s
         p.alpha = 230
 
-        val topY = t + 30f * s
-        val leftX = l + 460f * s
-        val centerX = l + 690f * s
-
         canvas.drawLine(
-            leftX, topY + 35f * s,
-            leftX + 120f * s, topY,
-            p
+            l + 550f * s, bottom - 42f * s,
+            l + 680f * s, bottom - 42f * s, p
         )
         canvas.drawLine(
-            leftX + 120f * s, topY,
-            centerX - 95f * s, topY,
-            p
+            r - 550f * s, bottom - 42f * s,
+            r - 680f * s, bottom - 42f * s, p
         )
 
-        // Conexiones angulares de la cabecera derecha
-        val rightX = r - 460f * s
-        canvas.drawLine(
-            rightX, topY + 35f * s,
-            rightX - 120f * s, topY,
-            p
-        )
-        canvas.drawLine(
-            rightX - 120f * s, topY,
-            centerX + 95f * s, topY,
-            p
-        )
-
-        // Líneas moradas superiores
         p.color = HPurple
-        p.strokeWidth = 3f * s
-        p.alpha = 210
-
+        p.strokeWidth = 2.5f * s
         canvas.drawLine(
-            l + 440f * s, t + 82f * s,
-            l + 560f * s, t + 30f * s,
-            p
-        )
-        canvas.drawLine(
-            r - 440f * s, t + 82f * s,
-            r - 560f * s, t + 30f * s,
-            p
-        )
-
-        // Uniones inferiores de las placas
-        p.color = HCyan
-        p.strokeWidth = 5f * s
-        p.alpha = 220
-
-        val bottomY = bottom - 80f * s
-        canvas.drawLine(
-            l + 580f * s, bottomY,
-            l + 700f * s, bottomY,
-            p
-        )
-        canvas.drawLine(
-            r - 580f * s, bottomY,
-            r - 700f * s, bottomY,
-            p
-        )
-
-        // Líneas moradas inferiores
-        p.color = HPurple
-        p.strokeWidth = 3f * s
-        p.alpha = 230
-
-        canvas.drawLine(
-            l + 110f * s, bottom - 24f * s,
-            r - 110f * s, bottom - 24f * s,
-            p
+            l + 180f * s, bottom - 22f * s,
+            r - 180f * s, bottom - 22f * s, p
         )
     }
 
@@ -228,12 +257,36 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/* PLACAS ANGULARES */
+/* PLACAS CON ESQUINAS ESCALONADAS */
 
 class HudPanel(private val cut: Float) : Drawable() {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
+
+    private fun panelShape(
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float
+    ): Path {
+        val k = cut.coerceAtLeast(8f)
+        val side = (k * 0.48f).coerceAtLeast(5f)
+
+        return Path().apply {
+            moveTo(l + k, t)
+            lineTo(r - k * 1.35f, t)
+            lineTo(r - side, t + side)
+            lineTo(r, t + k)
+            lineTo(r, b - k * 0.8f)
+            lineTo(r - k * 0.8f, b)
+            lineTo(l + k * 1.2f, b)
+            lineTo(l, b - k)
+            lineTo(l, t + k * 1.4f)
+            lineTo(l + side, t + side)
+            close()
+        }
+    }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
@@ -242,20 +295,15 @@ class HudPanel(private val cut: Float) : Drawable() {
         val r = b.right.toFloat()
         val bottom = b.bottom.toFloat()
 
-        path.set(
-            hudPath(
-                l, t, r, bottom,
-                cut.coerceAtLeast(8f)
-            )
-        )
+        path.set(panelShape(l, t, r, bottom))
 
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(
             l, t, r, bottom,
             intArrayOf(
-                Color.rgb(27, 49, 76),
-                Color.rgb(15, 31, 54),
-                Color.rgb(7, 17, 34)
+                Color.rgb(27, 53, 82),
+                Color.rgb(15, 32, 56),
+                Color.rgb(6, 16, 34)
             ),
             null,
             Shader.TileMode.CLAMP
@@ -265,20 +313,45 @@ class HudPanel(private val cut: Float) : Drawable() {
         p.shader = null
 
         p.style = Paint.Style.STROKE
-        p.strokeJoin = Paint.Join.ROUND
-        p.strokeWidth = 13f
+        p.strokeJoin = Paint.Join.BEVEL
+        p.strokeCap = Paint.Cap.SQUARE
+
         p.color = HCyan
-        p.alpha = 25
+        p.strokeWidth = 11f
+        p.alpha = 28
         canvas.drawPath(path, p)
 
-        p.strokeWidth = 4f
+        p.strokeWidth = 3f
         p.alpha = 255
         canvas.drawPath(path, p)
 
         p.color = HPurple
-        p.strokeWidth = 2f
-        p.alpha = 200
+        p.strokeWidth = 1.5f
+        p.alpha = 210
         canvas.drawPath(path, p)
+
+        // Línea decorativa superior
+        p.color = HBlue
+        p.strokeWidth = 2f
+        p.alpha = 220
+        canvas.drawLine(
+            l + cut,
+            t + 7f,
+            r - cut * 1.5f,
+            t + 7f,
+            p
+        )
+
+        // Remate inferior
+        p.color = HPurple
+        p.strokeWidth = 3f
+        canvas.drawLine(
+            l + 22f,
+            bottom - 5f,
+            l + cut * 1.6f,
+            bottom - 5f,
+            p
+        )
     }
 
     override fun setAlpha(alpha: Int) {
@@ -308,26 +381,41 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         val t = b.top.toFloat()
         val r = b.right.toFloat()
         val bottom = b.bottom.toFloat()
-        val k = 13f * s
 
-        path.set(hudPath(l, t, r, bottom, k))
+        val k = 16f * s
+        val notch = 7f * s
+
+        path.reset()
+        path.moveTo(l + k, t)
+        path.lineTo(r - k * 1.5f, t)
+        path.lineTo(r - notch, t + notch)
+        path.lineTo(r, t + k)
+        path.lineTo(r, bottom - k)
+        path.lineTo(r - k, bottom)
+        path.lineTo(l + k * 1.5f, bottom)
+        path.lineTo(l, bottom - k)
+        path.lineTo(l, t + k)
+        path.close()
 
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(
             l, t, l, bottom,
             intArrayOf(
-                Color.rgb(37, 59, 88),
-                Color.rgb(20, 35, 59),
-                Color.rgb(8, 19, 38)
+                Color.rgb(39, 66, 98),
+                Color.rgb(20, 38, 64),
+                Color.rgb(8, 18, 37)
             ),
             null,
             Shader.TileMode.CLAMP
         )
+        p.alpha = 255
         canvas.drawPath(path, p)
         p.shader = null
 
         p.style = Paint.Style.STROKE
-        p.strokeJoin = Paint.Join.ROUND
+        p.strokeJoin = Paint.Join.BEVEL
+        p.strokeCap = Paint.Cap.SQUARE
+
         p.strokeWidth = 8f * s
         p.color = HCyan
         p.alpha = 30
@@ -338,13 +426,32 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         canvas.drawPath(path, p)
 
         p.color = HPurple
-        p.strokeWidth = 1.5f * s
-        p.alpha = 190
+        p.strokeWidth = 1.2f * s
+        p.alpha = 200
         canvas.drawPath(path, p)
+
+        // Línea superior luminosa
+        p.color = HBlue
+        p.strokeWidth = 2f * s
+        p.alpha = 220
+        canvas.drawLine(
+            l + 22f * s,
+            t + 5f * s,
+            r - 32f * s,
+            t + 5f * s,
+            p
+        )
     }
 
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    override fun setAlpha(alpha: Int) {
+        p.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        p.colorFilter = colorFilter
+        invalidateSelf()
+    }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
@@ -382,7 +489,6 @@ class HudGauges(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        // Las medidas se escalan aquí una sola vez.
         canvas.save()
         canvas.scale(s, s)
 
@@ -757,7 +863,7 @@ class HudRed(
 
         add(root, vol, 1390f, 710f, 340f, 45f)
 
-        // PLACA HEXAGONAL CENTRAL INFERIOR
+        // PLACA CENTRAL INFERIOR
         addPanel(root, 710f, 650f, 460f, 145f, 55f)
 
         val bottomTitle = text(
