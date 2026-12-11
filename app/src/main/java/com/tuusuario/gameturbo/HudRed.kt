@@ -4,11 +4,11 @@ package com.tuusuario.gameturbo
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextClock
 import android.widget.TextView
@@ -17,7 +17,7 @@ private val HCyan = Color.parseColor("#FF35EFFF")
 private val HBlue = Color.parseColor("#FF168CFF")
 private val HPurple = Color.parseColor("#FFB34CFF")
 private val HDark = Color.parseColor("#FF101727")
-private val HBlack = Color.parseColor("#E9081020")
+private val HBlack = Color.parseColor("#FF080F20")
 private val HWhite = Color.WHITE
 private val HGray = Color.parseColor("#FF65738D")
 
@@ -48,9 +48,9 @@ class HudPanel(private val cut: Float) : Drawable() {
         p.shader = LinearGradient(
             l, t, r, bot,
             intArrayOf(
-                Color.parseColor("#FF15263D"),
-                Color.parseColor("#FF101A30"),
-                Color.parseColor("#FF090F20")
+                Color.parseColor("#FF172943"),
+                Color.parseColor("#FF101B32"),
+                HBlack
             ),
             null,
             Shader.TileMode.CLAMP
@@ -59,19 +59,24 @@ class HudPanel(private val cut: Float) : Drawable() {
         p.shader = null
 
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 15f
+        p.strokeWidth = 20f
         p.color = HCyan
-        p.alpha = 35
+        p.alpha = 25
         c.drawPath(path, p)
 
-        p.strokeWidth = 4f
+        p.strokeWidth = 5f
         p.alpha = 255
         c.drawPath(path, p)
 
         p.color = HPurple
         p.strokeWidth = 2f
-        p.alpha = 190
-        c.drawLine(l + k, bot - 3f, r - k, bot - 3f, p)
+        p.alpha = 210
+        c.drawPath(path, p)
+
+        p.color = HWhite
+        p.strokeWidth = 1f
+        p.alpha = 70
+        c.drawLine(l + k, t + 4f, r - k, t + 4f, p)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -115,9 +120,9 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         p.shader = LinearGradient(
             l, t, l, bot,
             intArrayOf(
-                Color.parseColor("#FF24344F"),
-                Color.parseColor("#FF111D32"),
-                Color.parseColor("#FF0A1224")
+                Color.parseColor("#FF253B59"),
+                Color.parseColor("#FF14233B"),
+                Color.parseColor("#FF0B1529")
             ),
             null,
             Shader.TileMode.CLAMP
@@ -126,9 +131,9 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         p.shader = null
 
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 8f * s
+        p.strokeWidth = 9f * s
         p.color = HCyan
-        p.alpha = 35
+        p.alpha = 30
         c.drawPath(path, p)
 
         p.strokeWidth = 2.5f * s
@@ -138,7 +143,7 @@ class HudTileDrawable(private val s: Float) : Drawable() {
         p.color = HPurple
         p.strokeWidth = 1.5f * s
         p.alpha = 180
-        c.drawLine(l + k, bot - 2f * s, r - k, bot - 2f * s, p)
+        c.drawPath(path, p)
     }
 
     override fun setAlpha(alpha: Int) {}
@@ -198,17 +203,24 @@ class HudGauges(
             p.style = Paint.Style.STROKE
             p.strokeCap = Paint.Cap.ROUND
             p.strokeWidth = 25f
-            p.color = Color.parseColor("#FF26344A")
+            p.color = Color.parseColor("#FF29334B")
+            canvas.drawArc(oval, 135f, 270f, false, p)
+
+            p.color = HPurple
+            p.strokeWidth = 3f
             canvas.drawArc(oval, 135f, 270f, false, p)
 
             p.color = HCyan
+            p.strokeWidth = 18f
             p.setShadowLayer(18f, 0f, 0f, HCyan)
-            canvas.drawArc(oval, 135f, 270f * values[i], false, p)
+            canvas.drawArc(
+                oval,
+                135f,
+                270f * values[i],
+                false,
+                p
+            )
             p.clearShadowLayer()
-
-            p.strokeWidth = 3f
-            p.color = HPurple
-            canvas.drawArc(oval, 135f, 270f, false, p)
 
             p.style = Paint.Style.FILL
             p.textAlign = Paint.Align.CENTER
@@ -221,19 +233,27 @@ class HudGauges(
 
             p.textSize = 27f
             p.color = HCyan
-            canvas.drawText(names[i], cx, cy + 62f, p)
+            canvas.drawText(
+                names[i],
+                cx,
+                cy + 62f,
+                p
+            )
         }
 
         canvas.restore()
     }
 }
 
-class HudRed(private val ctx: Context, private val s: Float) {
+class HudRed(
+    private val ctx: Context,
+    private val s: Float
+) {
 
     lateinit var gauges: HudGauges
     lateinit var msg: TextView
 
-    private fun u(v: Float) =
+    private fun u(v: Float): Int =
         (v * s).toInt().coerceAtLeast(1)
 
     private fun add(
@@ -270,7 +290,8 @@ class HudRed(private val ctx: Context, private val s: Float) {
         setShadowLayer(5f * s, 0f, 0f, HCyan)
     }
 
-    private fun panelBackground() = HudPanel(18f * s)
+    private fun panelBackground() =
+        HudPanel(20f * s)
 
     private fun section(
         root: FrameLayout,
@@ -306,16 +327,13 @@ class HudRed(private val ctx: Context, private val s: Float) {
         portrait: Boolean = false,
         onClose: () -> Unit
     ): FrameLayout {
-        // El HUD conserva su formato horizontal compacto
-        // tanto en pantalla vertical como horizontal.
-        return buildCompact(items, bright, vol, onClose)
+        return buildCompact(items, bright, vol)
     }
 
     private fun buildCompact(
         items: Map<String, View>,
         bright: SeekBar,
-        vol: SeekBar,
-        onClose: () -> Unit
+        vol: SeekBar
     ): FrameLayout {
 
         val root = FrameLayout(ctx)
@@ -323,11 +341,18 @@ class HudRed(private val ctx: Context, private val s: Float) {
         root.clipChildren = false
         root.clipToPadding = false
 
-        val frame = View(ctx)
-        frame.background = panelBackground()
-        add(root, frame, 8f, 8f, 1866f, 820f)
+        // Fondo exterior
+        val outer = View(ctx)
+        outer.background = HudPanel(30f * s)
+        add(root, outer, 8f, 8f, 1866f, 820f)
 
-        // Encabezado
+        // Marco interior luminoso
+        val inner = View(ctx).apply {
+            background = HudPanel(24f * s)
+        }
+        add(root, inner, 18f, 18f, 1846f, 800f)
+
+        // Encabezado izquierdo: reloj
         val clock = TextClock(ctx).apply {
             format12Hour = "hh:mm a"
             format24Hour = "HH:mm"
@@ -339,20 +364,65 @@ class HudRed(private val ctx: Context, private val s: Float) {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        add(root, clock, 90f, 25f, 300f, 65f)
+        add(root, clock, 90f, 30f, 300f, 65f)
 
-        val title = text("GAME PLAY", 38f, HCyan, true)
+        // Encabezado central
+        val title = text(
+            "GAME PLAY",
+            38f,
+            HCyan,
+            true
+        )
         add(root, title, 690f, 20f, 500f, 65f)
 
-        val rightTitle = text("GAME SPACE", 30f, HPurple, true)
-        add(root, rightTitle, 1450f, 25f, 300f, 60f)
+        // Encabezado derecho
+        val gameSpace = text(
+            "GAME SPACE",
+            30f,
+            HPurple,
+            true
+        )
+        add(root, gameSpace, 1450f, 25f, 300f, 60f)
 
-        // Títulos de las tres zonas
-        section(root, "CONTROLES", 100f, 100f, 440f)
-        section(root, "PERFORMANCE", 590f, 100f, 700f)
-        section(root, "QUICK ACTIONS", 1330f, 100f, 450f)
+        // Tres zonas principales
+        section(
+            root,
+            "CONTROLES",
+            100f,
+            100f,
+            440f
+        )
 
-        // Controles de la izquierda
+        section(
+            root,
+            "PERFORMANCE",
+            590f,
+            100f,
+            700f
+        )
+
+        section(
+            root,
+            "QUICK ACTIONS",
+            1330f,
+            100f,
+            450f
+        )
+
+        // Marco de controles
+        val controlsFrame = View(ctx).apply {
+            background = HudPanel(24f * s)
+        }
+        add(
+            root,
+            controlsFrame,
+            90f,
+            155f,
+            460f,
+            390f
+        )
+
+        // Botones de controles
         val names = listOf(
             "Edit Keymap",
             "Girar pantalla",
@@ -375,12 +445,77 @@ class HudRed(private val ctx: Context, private val s: Float) {
             )
         }
 
-        // Medidores centrales
+        // Marco del centro
+        val centerFrame = View(ctx).apply {
+            background = HudPanel(25f * s)
+        }
+        add(
+            root,
+            centerFrame,
+            580f,
+            155f,
+            720f,
+            390f
+        )
+
+        // Imagen original del personaje
+        val banner = ImageView(ctx).apply {
+            setImageResource(
+                R.drawable.gameplay_personaje_banner
+            )
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.92f
+        }
+        add(
+            root,
+            banner,
+            600f,
+            175f,
+            680f,
+            350f
+        )
+
+        // Capa oscura para mejorar la lectura
+        val shade = View(ctx).apply {
+            setBackgroundColor(
+                Color.parseColor("#44061020")
+            )
+        }
+        add(
+            root,
+            shade,
+            600f,
+            175f,
+            680f,
+            350f
+        )
+
+        // Medidores encima de la imagen
         val gg = HudGauges(ctx, s)
         gauges = gg
-        add(root, gg, 590f, 115f, 690f, 430f)
+        add(
+            root,
+            gg,
+            590f,
+            115f,
+            690f,
+            430f
+        )
 
-        // Acciones rápidas
+        // Marco de acciones rápidas
+        val actionsFrame = View(ctx).apply {
+            background = HudPanel(24f * s)
+        }
+        add(
+            root,
+            actionsFrame,
+            1320f,
+            155f,
+            460f,
+            390f
+        )
+
+        // Botones de acciones rápidas
         addItem(
             root,
             items["Grabar"],
@@ -399,16 +534,57 @@ class HudRed(private val ctx: Context, private val s: Float) {
             90f
         )
 
-        // Barras inferiores
-        section(root, "BRILLO", 120f, 650f, 600f)
-        add(root, bright, 145f, 705f, 540f, 45f)
+        // Panel inferior de brillo
+        section(
+            root,
+            "BRILLO",
+            120f,
+            650f,
+            600f
+        )
 
-        section(root, "VOLUMEN", 1160f, 650f, 600f)
-        add(root, vol, 1185f, 705f, 540f, 45f)
+        add(
+            root,
+            bright,
+            145f,
+            705f,
+            540f,
+            45f
+        )
+
+        // Panel inferior de volumen
+        section(
+            root,
+            "VOLUMEN",
+            1160f,
+            650f,
+            600f
+        )
+
+        add(
+            root,
+            vol,
+            1185f,
+            705f,
+            540f,
+            45f
+        )
 
         // Mensajes de estado
-        msg = text("", 20f, HCyan, true)
-        add(root, msg, 700f, 770f, 500f, 30f)
+        msg = text(
+            "",
+            20f,
+            HCyan,
+            true
+        )
+        add(
+            root,
+            msg,
+            700f,
+            770f,
+            500f,
+            30f
+        )
 
         return root
     }
