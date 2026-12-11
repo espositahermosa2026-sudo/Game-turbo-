@@ -38,7 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
@@ -602,7 +605,6 @@ fun MainScreen() {
     var message by remember { mutableStateOf("") }
     var time by remember { mutableStateOf(nowText()) }
 
-    // Juego que está mostrando la animación de inicio
     var loadingGame by remember {
         mutableStateOf<GameApp?>(null)
     }
@@ -621,11 +623,11 @@ fun MainScreen() {
         }
     }
 
-    // Espera la animación y después abre el juego
+    // Muestra la animación durante 3 segundos y después inicia el juego.
     LaunchedEffect(loadingGame?.packageName) {
         val game = loadingGame ?: return@LaunchedEffect
 
-        delay(2200)
+        delay(3000)
 
         startGame(context, game.packageName)
         loadingGame = null
@@ -665,21 +667,27 @@ fun MainScreen() {
         recent = (
             listOf(game.packageName) +
                 recent.filterNot { it == game.packageName }
-        ).take(20)
+            ).take(20)
 
         loadingGame = game
         message = ""
     }
 
+    // La raíz ya no tiene padding.
+    // Así la imagen de carga puede ocupar toda la pantalla.
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Bg)
-            .padding(9.dp)
     ) {
         val isLandscape = maxWidth > maxHeight
 
-        Column(Modifier.fillMaxSize()) {
+        // El padding se aplica solamente a la biblioteca.
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(9.dp)
+        ) {
             Header(time, battery)
 
             Spacer(Modifier.height(9.dp))
@@ -1052,146 +1060,83 @@ fun MainScreen() {
             }
         }
 
-        // PANTALLA DE CARGA POR ENCIMA DE LA BIBLIOTECA
+        // La animación queda fuera del padding de la biblioteca.
+        // Se dibuja encima de todo el contenido.
         if (loadingGame != null) {
-            GameLoadingScreen(game = loadingGame!!)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .zIndex(100f)
+            ) {
+                GameLoadingScreen(game = loadingGame!!)
+            }
         }
     }
 }
 
 @Composable
 private fun GameLoadingScreen(game: GameApp) {
-    val transition = rememberInfiniteTransition(label = "loading")
+    val transition = rememberInfiniteTransition(label = "gameplay_loading")
 
-    val pulse by transition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.08f,
+    val zoom by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.035f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = 700,
+                durationMillis = 2200,
                 easing = FastOutSlowInEasing
             ),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "pulse"
+        label = "zoom"
     )
 
-    val progress by transition.animateFloat(
-        initialValue = 0.1f,
-        targetValue = 0.95f,
+    val glow by transition.animateFloat(
+        initialValue = 0.90f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1600,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Restart
+            animation = tween(900),
+            repeatMode = RepeatMode.Reverse
         ),
-        label = "progress"
+        label = "glow"
     )
 
-    val bitmap = remember(game.packageName) {
-        game.icon.toBitmap(180, 180).asImageBitmap()
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF180006),
-                        Color(0xFF050507),
-                        Color(0xFF100006)
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
+            .background(Color.Black)
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(25.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                "GAME TURBO",
-                color = RedBright,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 5.sp
-            )
+        // La imagen cubre la pantalla completa.
+        // Crop evita que aparezca como una miniatura centrada.
+        Image(
+            painter = painterResource(
+                id = R.drawable.gameplay_loading
+            ),
+            contentDescription = "Gameplay - Pantalla de carga",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                    alpha = glow
+                }
+        )
 
-            Spacer(Modifier.height(28.dp))
-
-            Image(
-                bitmap,
-                contentDescription = game.name,
-                modifier = Modifier
-                    .size(112.dp)
-                    .graphicsLayer {
-                        scaleX = pulse
-                        scaleY = pulse
-                    }
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(
-                        3.dp,
-                        Red,
-                        RoundedCornerShape(22.dp)
-                    )
-            )
-
-            Spacer(Modifier.height(22.dp))
-
-            Text(
-                game.name.uppercase(),
-                color = White,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                "INICIANDO GAME PLAY",
-                color = RedBright,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            Box(
-                Modifier
-                    .fillMaxWidth(0.65f)
-                    .height(7.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF321018))
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(progress)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Red, RedBright)
-                            )
-                        )
+        // Nombre del juego encima de la imagen.
+        Text(
+            text = game.name.uppercase(),
+            color = Color.White,
+            fontSize = if (maxWidth > maxHeight) 12.sp else 15.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    bottom = if (maxWidth > maxHeight) 8.dp else 15.dp
                 )
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Text(
-                "PREPARANDO TU EXPERIENCIA",
-                color = Muted,
-                fontSize = 9.sp,
-                letterSpacing = 2.sp
-            )
-        }
+        )
     }
 }
