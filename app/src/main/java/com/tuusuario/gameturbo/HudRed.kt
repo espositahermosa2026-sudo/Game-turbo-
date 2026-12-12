@@ -5,6 +5,7 @@ import android.graphics.*
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.PathShape
@@ -706,7 +707,7 @@ class HudGauges(
     }
 }
 
-/* HUD COMPLETO (HORIZONTAL + VERTICAL + SLIDERS DELGADOS) */
+/* HUD COMPLETO (HORIZONTAL + VERTICAL + SLIDERS DELGADOS FUNCIONALES) */
 class HudRed(
     private val ctx: Context,
     private val s: Float,
@@ -750,30 +751,33 @@ class HudRed(
         item.bringToFront()
     }
 
-    /* SLIDER DELGADO CON ROMBO */
-    private fun styleNeonSeekBar(bar: SeekBar, accentColor: Int) {
-        val trackH = (6f * s).toInt().coerceAtLeast(4)
+    /* SLIDER DELGADO CON ROMBO Y ÁREA TÁCTIL FUNCIONAL */
+    private fun styleNeonSeekBar(bar: SeekBar, accentColor: Int, scaleFactor: Float = s, touchHeightPx: Int = (48f * scaleFactor).toInt()) {
+        val trackH = (6f * scaleFactor).toInt().coerceAtLeast(4)
+        val radius = trackH / 2f
+        val vInset = ((touchHeightPx - trackH) / 2).coerceAtLeast(0)
+
         val bg = GradientDrawable().apply {
             setColor(Color.argb(215, 25, 42, 68))
-            cornerRadius = trackH / 2f
-            setSize(-1, trackH)
+            cornerRadius = radius
         }
         val prog = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(HBlue, accentColor)
         ).apply {
-            cornerRadius = trackH / 2f
-            setSize(-1, trackH)
+            cornerRadius = radius
         }
-        val clip = ClipDrawable(prog, Gravity.START, ClipDrawable.HORIZONTAL)
-        bar.progressDrawable = LayerDrawable(arrayOf(bg, clip)).apply {
+
+        val bgInset = InsetDrawable(bg, 0, vInset, 0, vInset)
+        val progInset = InsetDrawable(prog, 0, vInset, 0, vInset)
+        val clip = ClipDrawable(progInset, Gravity.START, ClipDrawable.HORIZONTAL)
+
+        bar.progressDrawable = LayerDrawable(arrayOf(bgInset, clip)).apply {
             setId(0, android.R.id.background)
             setId(1, android.R.id.progress)
         }
-        bar.maxHeight = trackH * 2
-        bar.minHeight = trackH
 
-        val size = 20f
+        val size = 22f
         val diamond = Path().apply {
             moveTo(size / 2f, 0f)
             lineTo(size, size / 2f)
@@ -781,14 +785,19 @@ class HudRed(
             lineTo(0f, size / 2f)
             close()
         }
+        val thumbSize = (22f * scaleFactor).toInt().coerceAtLeast(16)
         bar.thumb = ShapeDrawable(PathShape(diamond, size, size)).apply {
-            intrinsicWidth = u(18f)
-            intrinsicHeight = u(18f)
+            intrinsicWidth = thumbSize
+            intrinsicHeight = thumbSize
+            setBounds(0, 0, thumbSize, thumbSize)
             paint.color = accentColor
             paint.style = Paint.Style.FILL
             paint.setShadowLayer(6f, 0f, 0f, accentColor)
         }
+        bar.thumbOffset = thumbSize / 2
         bar.splitTrack = false
+        bar.isEnabled = true
+        bar.isClickable = true
     }
 
     fun build(
@@ -812,9 +821,7 @@ class HudRed(
     ): FrameLayout {
         val metrics = ctx.resources.displayMetrics
         val screenW = metrics.widthPixels.toFloat()
-        val screenH = metrics.heightPixels.toFloat()
 
-        // Escala vertical basada en el ancho real para evitar recortes o FrameLayout colapsado
         val ps = ((screenW * 0.90f) / 860f).coerceAtLeast(0.45f)
         fun pu(v: Float): Int = (v * ps).toInt().coerceAtLeast(1)
 
@@ -937,8 +944,9 @@ class HudRed(
         pAdd(brightPlate, 58f, brightY, wTotal - 96f, 104f, zElev = 6f)
         pAdd(pText("Brillo", 23f, HCyan, false), 220f, brightY + 8f, 160f, 32f, zElev = 10f)
         pAdd(View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 108f, brightY + 24f, 56f, 56f, zElev = 10f)
-        styleNeonSeekBar(bright, HCyan)
-        pAdd(bright, 215f, brightY + 46f, 510f, 34f, zElev = 12f)
+        styleNeonSeekBar(bright, HCyan, ps, pu(48f))
+        pAdd(bright, 215f, brightY + 34f, 510f, 48f, zElev = 16f)
+        bright.bringToFront()
 
         msg = pText("", 20f, HCyan, true)
         pAdd(msg, 180f, brightY + 120f, 500f, 32f, zElev = 14f)
@@ -1094,10 +1102,11 @@ class HudRed(
             )
         }
         add(root, brightPlate3D, 75f, 688f, 560f, 94f, zElev = 6f)
-        add(root, text("Brillo", 22f, HCyan, true), 205f, 695f, 110f, 28f, zElev = 10f)
-        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 122f, 708f, 52f, 52f, zElev = 10f)
-        styleNeonSeekBar(bright, HCyan)
-        add(root, bright, 215f, 728f, 365f, 30f, zElev = 12f)
+        add(root, text("Brillo", 22f, HCyan, true), 205f, 694f, 110f, 26f, zElev = 10f)
+        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 122f, 709f, 52f, 52f, zElev = 10f)
+        styleNeonSeekBar(bright, HCyan, s, u(48f))
+        add(root, bright, 215f, 714f, 365f, 48f, zElev = 16f)
+        bright.bringToFront()
 
         // 10. HEXÁGONO CENTRAL INFERIOR 3D ("GAME PLAY")
         val bottomHex3D = View(ctx).apply {
@@ -1123,10 +1132,11 @@ class HudRed(
             )
         }
         add(root, volPlate3D, 1245f, 688f, 560f, 94f, zElev = 6f)
-        add(root, text("Volumen", 22f, HPurple, true), 1385f, 695f, 135f, 28f, zElev = 10f)
-        add(root, View(ctx).apply { background = HudVectorIcon(1, HPurple) }, 1295f, 708f, 56f, 52f, zElev = 10f)
-        styleNeonSeekBar(vol, HCyan)
-        add(root, vol, 1385f, 728f, 365f, 30f, zElev = 12f)
+        add(root, text("Volumen", 22f, HPurple, true), 1385f, 694f, 135f, 26f, zElev = 10f)
+        add(root, View(ctx).apply { background = HudVectorIcon(1, HPurple) }, 1295f, 709f, 56f, 52f, zElev = 10f)
+        styleNeonSeekBar(vol, HCyan, s, u(48f))
+        add(root, vol, 1385f, 714f, 365f, 48f, zElev = 16f)
+        vol.bringToFront()
 
         // MENSAJES DE ESTADO
         msg = text("", 18f, HCyan, true)
