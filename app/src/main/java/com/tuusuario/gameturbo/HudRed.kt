@@ -24,7 +24,7 @@ private val HPurple = Color.rgb(185, 72, 255)
 private val HPurpleDark = Color.rgb(82, 24, 136)
 private val HWhite = Color.WHITE
 
-/* GEOMETRÍAS DE TODA LA ESTRUCTURA */
+/* GEOMETRÍAS */
 private fun createHexPath(l: Float, t: Float, r: Float, b: Float, pointW: Float): Path {
     val cy = (t + b) / 2f
     return Path().apply {
@@ -99,7 +99,7 @@ private fun createChamferRectPath(l: Float, t: Float, r: Float, b: Float, k: Flo
     }
 }
 
-/* PLACA 3D REUTILIZABLE CON VISIBILIDAD BALANCEADA */
+/* PLACA 3D REUTILIZABLE */
 class Hud3DPlateDrawable(
     private val s: Float,
     private val shapeBuilder: (l: Float, t: Float, r: Float, b: Float) -> Path,
@@ -182,7 +182,7 @@ class Hud3DPlateDrawable(
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/* CHASIS MODULAR 3D DE 3 ALAS */
+/* CHASIS MODULAR 3D HORIZONTAL */
 class HudOuterDrawable(private val s: Float) : Drawable() {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -345,6 +345,96 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         p.strokeWidth = 3.5f * s
         canvas.drawLine(l + 600f * s, b - 42f * s, l + 720f * s, b - 95f * s, p)
         canvas.drawLine(r - 600f * s, b - 42f * s, r - 720f * s, b - 95f * s, p)
+    }
+
+    override fun setAlpha(alpha: Int) { p.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(colorFilter: ColorFilter?) { p.colorFilter = colorFilter; invalidateSelf() }
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/* CHASIS VERTICAL 3D (ADAPTADO A PANTALLA VERTICAL SIN CORTES) */
+class HudPortraitOuterDrawable(private val s: Float) : Drawable() {
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun makePortraitPath(inset: Float, dx: Float = 0f, dy: Float = 0f): Path {
+        val l = bounds.left + inset + dx
+        val t = bounds.top + inset + dy
+        val r = bounds.right - inset + dx
+        val b = bounds.bottom - inset + dy
+        val cut = 54f * s
+
+        return Path().apply {
+            moveTo(l + cut, t)
+            lineTo(r - cut, t)
+            lineTo(r, t + cut)
+            lineTo(r, b - cut)
+            lineTo(r - cut, b)
+            lineTo(l + cut, b)
+            lineTo(l, b - cut)
+            lineTo(l, t + cut)
+            close()
+        }
+    }
+
+    override fun draw(canvas: Canvas) {
+        val l = bounds.left.toFloat()
+        val t = bounds.top.toFloat()
+        val r = bounds.right.toFloat()
+        val b = bounds.bottom.toFloat()
+
+        val d = 6f * s
+        val depthPath = makePortraitPath(0f, d * 0.5f, d)
+        val mainPath = makePortraitPath(0f)
+        val bevelPath = makePortraitPath(12f * s)
+
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(145, 4, 9, 20)
+        canvas.drawPath(depthPath, p)
+
+        p.shader = LinearGradient(
+            l, t, r, b,
+            intArrayOf(
+                Color.argb(185, 22, 48, 78),
+                Color.argb(195, 11, 26, 48),
+                Color.argb(205, 6, 15, 32)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(mainPath, p)
+        p.shader = null
+
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.BEVEL
+        p.strokeCap = Paint.Cap.SQUARE
+
+        p.color = HCyan
+        p.strokeWidth = 18f * s
+        p.alpha = 36
+        canvas.drawPath(mainPath, p)
+
+        p.color = HPurpleDark
+        p.strokeWidth = 3.5f * s
+        p.alpha = 235
+        canvas.drawPath(depthPath, p)
+
+        p.color = HCyan
+        p.strokeWidth = 5f * s
+        p.alpha = 255
+        canvas.drawPath(mainPath, p)
+
+        p.shader = LinearGradient(
+            l, t, r, b,
+            intArrayOf(HCyanBright, HPurple, Color.argb(120, 22, 140, 255)),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        p.strokeWidth = 3f * s
+        p.alpha = 245
+        canvas.drawPath(bevelPath, p)
+        p.shader = null
     }
 
     override fun setAlpha(alpha: Int) { p.alpha = alpha; invalidateSelf() }
@@ -616,12 +706,13 @@ class HudGauges(
     }
 }
 
-/* HUD COMPLETO CON TODA LA ESTRUCTURA EN 3D Y COMPACTO */
+/* HUD COMPLETO (HORIZONTAL + VERTICAL) */
 class HudRed(
     private val ctx: Context,
     private val s: Float,
     private val compactX: Float = 0.86f,
-    private val compactY: Float = 0.88f
+    private val compactY: Float = 0.88f,
+    private val offsetY: Float = -28f
 ) {
 
     lateinit var gauges: HudGauges
@@ -700,6 +791,119 @@ class HudRed(
         vol: SeekBar,
         portrait: Boolean = false,
         onClose: () -> Unit
+    ): FrameLayout {
+        return if (portrait) {
+            buildPortrait(items, bright, vol)
+        } else {
+            buildLandscape(items, bright, vol)
+        }
+    }
+
+    /* MODO VERTICAL COMPLETO SIN CORTES */
+    private fun buildPortrait(
+        items: Map<String, View>,
+        bright: SeekBar,
+        vol: SeekBar
+    ): FrameLayout {
+        val root = FrameLayout(ctx).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
+        }
+
+        val wTotal = 860f
+        val hTotal = 1480f
+
+        val outer = View(ctx).apply { background = HudPortraitOuterDrawable(s) }
+        add(root, outer, 10f, 10f, wTotal, hTotal, zElev = 2f)
+
+        // Cabecera vertical (Hora)
+        val header = View(ctx).apply {
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * s, false) },
+                fillAlpha = 190,
+                depthPx = 5f
+            )
+        }
+        add(root, header, 52f, 52f, wTotal - 84f, 128f, zElev = 6f)
+        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 88f, 80f, 72f, 72f, zElev = 10f)
+
+        val clock = TextClock(ctx).apply {
+            format12Hour = "hh:mm a"
+            format24Hour = "HH:mm"
+            setTextColor(HWhite)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 44f * s)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setShadowLayer(6f * s, 0f, 0f, Color.BLACK)
+        }
+        add(root, clock, 180f, 72f, 520f, 88f, zElev = 10f)
+
+        // Pestaña CONTROLS
+        addWingTab(root, "CONTROLS", 3, 62f, 205f, wTotal - 104f, false)
+
+        // 8 botones en 2 columnas
+        val names = listOf(
+            "Edit Keymap", "Girar pantalla",
+            "Alto rend.", "Crosshair Assistant",
+            "Bloq. notif.", "Limpiador de RAM",
+            "Bloq. gestos", "Info real"
+        )
+        val btnW = 352f
+        val btnH = 122f
+        val gapX = 24f
+        val gapY = 24f
+        val startX = 68f
+        val startY = 278f
+
+        names.forEachIndexed { i, name ->
+            val col = i % 2
+            val row = i / 2
+            addItem(
+                root,
+                items[name],
+                startX + col * (btnW + gapX),
+                startY + row * (btnH + gapY),
+                btnW,
+                btnH
+            )
+        }
+
+        // Placa inferior de Brillo en vertical
+        val brightY = startY + 4 * (btnH + gapY) + 22f
+        val brightPlate = View(ctx).apply {
+            background = Hud3DPlateDrawable(
+                s,
+                { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) },
+                fillAlpha = 190,
+                depthPx = 5f
+            )
+        }
+        add(root, brightPlate, 58f, brightY, wTotal - 96f, 165f, zElev = 6f)
+        add(root, text("Brillo", 28f, HCyan, false), 220f, brightY + 14f, 180f, 42f, zElev = 10f)
+        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 112f, brightY + 46f, 74f, 74f, zElev = 10f)
+        styleNeonSeekBar(bright, HCyan)
+        add(root, bright, 215f, brightY + 66f, 510f, 48f, zElev = 12f)
+
+        msg = text("", 20f, HCyan, true)
+        add(root, msg, 180f, brightY + 180f, 500f, 32f, zElev = 14f)
+
+        root.post {
+            root.pivotX = root.width / 2f
+            root.pivotY = root.height / 2f
+            root.scaleX = compactX
+            root.scaleY = compactY
+        }
+
+        return root
+    }
+
+    /* MODO HORIZONTAL COMPLETO (UN POCO MÁS ARRIBA) */
+    private fun buildLandscape(
+        items: Map<String, View>,
+        bright: SeekBar,
+        vol: SeekBar
     ): FrameLayout {
         val root = FrameLayout(ctx).apply {
             setBackgroundColor(Color.TRANSPARENT)
@@ -881,12 +1085,13 @@ class HudRed(
         msg = text("", 18f, HCyan, true)
         add(root, msg, 700f, 800f, 500f, 25f, zElev = 14f)
 
-        // COMPACTACIÓN EN HORIZONTAL Y VERTICAL
+        // COMPACTACIÓN + SUBIR UN POCO EN HORIZONTAL
         root.post {
             root.pivotX = root.width / 2f
             root.pivotY = root.height / 2f
             root.scaleX = compactX
             root.scaleY = compactY
+            root.translationY = offsetY * s
         }
 
         return root
