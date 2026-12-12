@@ -353,7 +353,7 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/* CHASIS VERTICAL 3D (ADAPTADO A PANTALLA VERTICAL SIN CORTES) */
+/* CHASIS VERTICAL 3D */
 class HudPortraitOuterDrawable(private val s: Float) : Drawable() {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -363,7 +363,7 @@ class HudPortraitOuterDrawable(private val s: Float) : Drawable() {
         val t = bounds.top + inset + dy
         val r = bounds.right - inset + dx
         val b = bounds.bottom - inset + dy
-        val cut = 54f * s
+        val cut = 46f * s
 
         return Path().apply {
             moveTo(l + cut, t)
@@ -387,7 +387,7 @@ class HudPortraitOuterDrawable(private val s: Float) : Drawable() {
         val d = 6f * s
         val depthPath = makePortraitPath(0f, d * 0.5f, d)
         val mainPath = makePortraitPath(0f)
-        val bevelPath = makePortraitPath(12f * s)
+        val bevelPath = makePortraitPath(11f * s)
 
         p.style = Paint.Style.FILL
         p.color = Color.argb(145, 4, 9, 20)
@@ -706,7 +706,7 @@ class HudGauges(
     }
 }
 
-/* HUD COMPLETO (HORIZONTAL + VERTICAL) */
+/* HUD COMPLETO (HORIZONTAL + VERTICAL + SLIDERS DELGADOS) */
 class HudRed(
     private val ctx: Context,
     private val s: Float,
@@ -750,24 +750,30 @@ class HudRed(
         item.bringToFront()
     }
 
+    /* SLIDER DELGADO CON ROMBO */
     private fun styleNeonSeekBar(bar: SeekBar, accentColor: Int) {
+        val trackH = (6f * s).toInt().coerceAtLeast(4)
         val bg = GradientDrawable().apply {
-            setColor(Color.argb(210, 25, 42, 68))
-            cornerRadius = 4f * s
+            setColor(Color.argb(215, 25, 42, 68))
+            cornerRadius = trackH / 2f
+            setSize(-1, trackH)
         }
         val prog = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(HBlue, accentColor)
         ).apply {
-            cornerRadius = 4f * s
+            cornerRadius = trackH / 2f
+            setSize(-1, trackH)
         }
         val clip = ClipDrawable(prog, Gravity.START, ClipDrawable.HORIZONTAL)
         bar.progressDrawable = LayerDrawable(arrayOf(bg, clip)).apply {
             setId(0, android.R.id.background)
             setId(1, android.R.id.progress)
         }
+        bar.maxHeight = trackH * 2
+        bar.minHeight = trackH
 
-        val size = 28f
+        val size = 20f
         val diamond = Path().apply {
             moveTo(size / 2f, 0f)
             lineTo(size, size / 2f)
@@ -776,11 +782,11 @@ class HudRed(
             close()
         }
         bar.thumb = ShapeDrawable(PathShape(diamond, size, size)).apply {
-            intrinsicWidth = u(26f)
-            intrinsicHeight = u(26f)
+            intrinsicWidth = u(18f)
+            intrinsicHeight = u(18f)
             paint.color = accentColor
             paint.style = Paint.Style.FILL
-            paint.setShadowLayer(8f, 0f, 0f, accentColor)
+            paint.setShadowLayer(6f, 0f, 0f, accentColor)
         }
         bar.splitTrack = false
     }
@@ -793,55 +799,100 @@ class HudRed(
         onClose: () -> Unit
     ): FrameLayout {
         return if (portrait) {
-            buildPortrait(items, bright, vol)
+            buildPortrait(items, bright)
         } else {
             buildLandscape(items, bright, vol)
         }
     }
 
-    /* MODO VERTICAL COMPLETO SIN CORTES */
+    /* MODO VERTICAL COMPLETO Y ADAPTABLE */
     private fun buildPortrait(
         items: Map<String, View>,
-        bright: SeekBar,
-        vol: SeekBar
+        bright: SeekBar
     ): FrameLayout {
+        val metrics = ctx.resources.displayMetrics
+        val screenW = metrics.widthPixels.toFloat()
+        val screenH = metrics.heightPixels.toFloat()
+
+        // Escala vertical basada en el ancho real para evitar recortes o FrameLayout colapsado
+        val ps = ((screenW * 0.90f) / 860f).coerceAtLeast(0.45f)
+        fun pu(v: Float): Int = (v * ps).toInt().coerceAtLeast(1)
+
         val root = FrameLayout(ctx).apply {
             setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
             clipToPadding = false
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
         }
 
         val wTotal = 860f
-        val hTotal = 1480f
+        val hTotal = 1280f
 
-        val outer = View(ctx).apply { background = HudPortraitOuterDrawable(s) }
-        add(root, outer, 10f, 10f, wTotal, hTotal, zElev = 2f)
+        fun pAdd(view: View, x: Float, y: Float, w: Float, h: Float, zElev: Float = 0f) {
+            if (zElev > 0f) view.elevation = zElev * ps
+            val lp = FrameLayout.LayoutParams(pu(w), pu(h)).apply {
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = pu(x)
+                topMargin = pu(y)
+            }
+            root.addView(view, lp)
+        }
+
+        fun pText(value: String, size: Float, color: Int, center: Boolean = false) =
+            TextView(ctx).apply {
+                text = value
+                setTextColor(color)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, size * ps)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = if (center) Gravity.CENTER else (Gravity.CENTER_VERTICAL or Gravity.START)
+                includeFontPadding = false
+                setShadowLayer(6f * ps, 0f, 0f, Color.BLACK)
+            }
+
+        val outer = View(ctx).apply { background = HudPortraitOuterDrawable(ps) }
+        pAdd(outer, 10f, 10f, wTotal, hTotal, zElev = 2f)
 
         // Cabecera vertical (Hora)
         val header = View(ctx).apply {
             background = Hud3DPlateDrawable(
-                s,
-                { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * s, false) },
+                ps,
+                { l, t, r, b -> createWingHeaderPath(l, t, r, b, 34f * ps, false) },
                 fillAlpha = 190,
                 depthPx = 5f
             )
         }
-        add(root, header, 52f, 52f, wTotal - 84f, 128f, zElev = 6f)
-        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 88f, 80f, 72f, 72f, zElev = 10f)
+        pAdd(header, 52f, 46f, wTotal - 84f, 114f, zElev = 6f)
+        pAdd(View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 88f, 68f, 68f, 68f, zElev = 10f)
 
         val clock = TextClock(ctx).apply {
             format12Hour = "hh:mm a"
             format24Hour = "HH:mm"
             setTextColor(HWhite)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 44f * s)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 42f * ps)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setShadowLayer(6f * s, 0f, 0f, Color.BLACK)
+            setShadowLayer(6f * ps, 0f, 0f, Color.BLACK)
         }
-        add(root, clock, 180f, 72f, 520f, 88f, zElev = 10f)
+        pAdd(clock, 180f, 62f, 520f, 82f, zElev = 10f)
 
         // Pestaña CONTROLS
-        addWingTab(root, "CONTROLS", 3, 62f, 205f, wTotal - 104f, false)
+        val tabBg = View(ctx).apply {
+            background = Hud3DPlateDrawable(
+                ps,
+                { l, t, r, b -> createWingHeaderPath(l, t, r, b, 20f * ps, false) },
+                primaryBorder = HCyan,
+                secondaryBorder = HPurple,
+                fillAlpha = 195,
+                depthPx = 4f
+            )
+        }
+        pAdd(tabBg, 62f, 182f, wTotal - 104f, 52f, zElev = 7f)
+        pAdd(View(ctx).apply { background = HudVectorIcon(3, HCyan) }, 84f, 190f, 36f, 36f, zElev = 11f)
+        pAdd(pText("CONTROLS", 23f, HCyan, true), 115f, 182f, wTotal - 150f, 52f, zElev = 11f)
 
         // 8 botones en 2 columnas
         val names = listOf(
@@ -851,55 +902,51 @@ class HudRed(
             "Bloq. gestos", "Info real"
         )
         val btnW = 352f
-        val btnH = 122f
+        val btnH = 116f
         val gapX = 24f
-        val gapY = 24f
+        val gapY = 20f
         val startX = 68f
-        val startY = 278f
+        val startY = 252f
 
         names.forEachIndexed { i, name ->
+            val item = items[name] ?: return@forEachIndexed
             val col = i % 2
             val row = i / 2
-            addItem(
-                root,
-                items[name],
+            item.background = HudTileDrawable(ps)
+            pAdd(
+                item,
                 startX + col * (btnW + gapX),
                 startY + row * (btnH + gapY),
                 btnW,
-                btnH
+                btnH,
+                zElev = 14f
             )
+            item.bringToFront()
         }
 
-        // Placa inferior de Brillo en vertical
-        val brightY = startY + 4 * (btnH + gapY) + 22f
+        // Placa inferior delgada de Brillo en vertical
+        val brightY = startY + 4 * (btnH + gapY) + 18f
         val brightPlate = View(ctx).apply {
             background = Hud3DPlateDrawable(
-                s,
-                { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) },
+                ps,
+                { l, t, r, b -> createHexPath(l, t, r, b, 38f * ps) },
                 fillAlpha = 190,
-                depthPx = 5f
+                depthPx = 4f
             )
         }
-        add(root, brightPlate, 58f, brightY, wTotal - 96f, 165f, zElev = 6f)
-        add(root, text("Brillo", 28f, HCyan, false), 220f, brightY + 14f, 180f, 42f, zElev = 10f)
-        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 112f, brightY + 46f, 74f, 74f, zElev = 10f)
+        pAdd(brightPlate, 58f, brightY, wTotal - 96f, 104f, zElev = 6f)
+        pAdd(pText("Brillo", 23f, HCyan, false), 220f, brightY + 8f, 160f, 32f, zElev = 10f)
+        pAdd(View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 108f, brightY + 24f, 56f, 56f, zElev = 10f)
         styleNeonSeekBar(bright, HCyan)
-        add(root, bright, 215f, brightY + 66f, 510f, 48f, zElev = 12f)
+        pAdd(bright, 215f, brightY + 46f, 510f, 34f, zElev = 12f)
 
-        msg = text("", 20f, HCyan, true)
-        add(root, msg, 180f, brightY + 180f, 500f, 32f, zElev = 14f)
-
-        root.post {
-            root.pivotX = root.width / 2f
-            root.pivotY = root.height / 2f
-            root.scaleX = compactX
-            root.scaleY = compactY
-        }
+        msg = pText("", 20f, HCyan, true)
+        pAdd(msg, 180f, brightY + 120f, 500f, 32f, zElev = 14f)
 
         return root
     }
 
-    /* MODO HORIZONTAL COMPLETO (UN POCO MÁS ARRIBA) */
+    /* MODO HORIZONTAL COMPLETO (UN POCO MÁS ARRIBA Y SLIDERS DELGADOS) */
     private fun buildLandscape(
         items: Map<String, View>,
         bright: SeekBar,
@@ -1037,20 +1084,20 @@ class HudRed(
         addItem(root, items["Grabar"], 1345f, 422f, 445f, 88f)
         addItem(root, items["Apps flotantes"], 1345f, 524f, 445f, 88f)
 
-        // 9. PLACA INFERIOR IZQUIERDA 3D (BRILLO)
+        // 9. PLACA INFERIOR IZQUIERDA DELGADA (BRILLO)
         val brightPlate3D = View(ctx).apply {
             background = Hud3DPlateDrawable(
                 s,
-                { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) },
+                { l, t, r, b -> createHexPath(l, t, r, b, 36f * s) },
                 fillAlpha = 185,
-                depthPx = 5f
+                depthPx = 4f
             )
         }
-        add(root, brightPlate3D, 75f, 675f, 560f, 125f, zElev = 6f)
-        add(root, text("Brillo", 24f, HCyan, true), 195f, 684f, 120f, 36f, zElev = 10f)
-        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 122f, 708f, 58f, 58f, zElev = 10f)
+        add(root, brightPlate3D, 75f, 688f, 560f, 94f, zElev = 6f)
+        add(root, text("Brillo", 22f, HCyan, true), 205f, 695f, 110f, 28f, zElev = 10f)
+        add(root, View(ctx).apply { background = HudVectorIcon(0, HCyan) }, 122f, 708f, 52f, 52f, zElev = 10f)
         styleNeonSeekBar(bright, HCyan)
-        add(root, bright, 215f, 725f, 365f, 42f, zElev = 12f)
+        add(root, bright, 215f, 728f, 365f, 30f, zElev = 12f)
 
         // 10. HEXÁGONO CENTRAL INFERIOR 3D ("GAME PLAY")
         val bottomHex3D = View(ctx).apply {
@@ -1066,20 +1113,20 @@ class HudRed(
         add(root, bottomHex3D, 710f, 668f, 460f, 125f, zElev = 8f)
         add(root, text("GAME PLAY", 34f, HWhite, true), 730f, 686f, 420f, 88f, zElev = 12f)
 
-        // 11. PLACA INFERIOR DERECHA 3D (VOLUMEN)
+        // 11. PLACA INFERIOR DERECHA DELGADA (VOLUMEN)
         val volPlate3D = View(ctx).apply {
             background = Hud3DPlateDrawable(
                 s,
-                { l, t, r, b -> createHexPath(l, t, r, b, 42f * s) },
+                { l, t, r, b -> createHexPath(l, t, r, b, 36f * s) },
                 fillAlpha = 185,
-                depthPx = 5f
+                depthPx = 4f
             )
         }
-        add(root, volPlate3D, 1245f, 675f, 560f, 125f, zElev = 6f)
-        add(root, text("Volumen", 24f, HPurple, true), 1375f, 684f, 150f, 36f, zElev = 10f)
-        add(root, View(ctx).apply { background = HudVectorIcon(1, HPurple) }, 1295f, 708f, 62f, 58f, zElev = 10f)
+        add(root, volPlate3D, 1245f, 688f, 560f, 94f, zElev = 6f)
+        add(root, text("Volumen", 22f, HPurple, true), 1385f, 695f, 135f, 28f, zElev = 10f)
+        add(root, View(ctx).apply { background = HudVectorIcon(1, HPurple) }, 1295f, 708f, 56f, 52f, zElev = 10f)
         styleNeonSeekBar(vol, HCyan)
-        add(root, vol, 1385f, 725f, 365f, 42f, zElev = 12f)
+        add(root, vol, 1385f, 728f, 365f, 30f, zElev = 12f)
 
         // MENSAJES DE ESTADO
         msg = text("", 18f, HCyan, true)
