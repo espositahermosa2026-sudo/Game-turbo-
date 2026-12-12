@@ -1,4 +1,3 @@
-
 package com.tuusuario.gameturbo
 
 import android.content.Context
@@ -275,7 +274,6 @@ class HudOuterDrawable(private val s: Float) : Drawable() {
         val outerMain = makeChasisPath(0f, 0f)
         val outerBevel = makeChasisPath(12f * s, 12f * s)
 
-        // Relleno semitransparente para dejar ver bien el fondo y los elementos
         p.style = Paint.Style.FILL
         p.color = Color.argb(135, 4, 9, 20)
         canvas.drawPath(outerDepth, p)
@@ -618,10 +616,12 @@ class HudGauges(
     }
 }
 
-/* HUD COMPLETO CON TODA LA ESTRUCTURA EN 3D Y ALTA LEGIBILIDAD */
+/* HUD COMPLETO CON TODA LA ESTRUCTURA EN 3D Y COMPACTO */
 class HudRed(
     private val ctx: Context,
-    private val s: Float
+    private val s: Float,
+    private val compactX: Float = 0.86f,
+    private val compactY: Float = 0.88f
 ) {
 
     lateinit var gauges: HudGauges
@@ -880,6 +880,14 @@ class HudRed(
         // MENSAJES DE ESTADO
         msg = text("", 18f, HCyan, true)
         add(root, msg, 700f, 800f, 500f, 25f, zElev = 14f)
+
+        // COMPACTACIÓN EN HORIZONTAL Y VERTICAL
+        root.post {
+            root.pivotX = root.width / 2f
+            root.pivotY = root.height / 2f
+            root.scaleX = compactX
+            root.scaleY = compactY
+        }
 
         return root
     }
