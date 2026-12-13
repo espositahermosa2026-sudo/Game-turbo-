@@ -1,4 +1,3 @@
-
 package com.tuusuario.gameturbo
 
 import android.content.Context
@@ -814,64 +813,84 @@ class HudRed(
 
     private fun u(v: Float): Int = (v * s).toInt().coerceAtLeast(1)
 
-    /* CONEXIÓN FUNCIONAL DE BRILLO Y VOLUMEN */
+    /* CONEXIÓN MEJORADA DE BRILLO Y VOLUMEN */
     private fun connectSliders(bright: SeekBar, vol: SeekBar) {
+
+        // BRILLO
         bright.max = 255
 
         val currentBrightness = try {
             Settings.System.getInt(
                 ctx.contentResolver,
                 Settings.System.SCREEN_BRIGHTNESS
-            )
+            ).coerceIn(0, 255)
         } catch (_: Exception) {
             128
         }
 
-        bright.progress = currentBrightness.coerceIn(0, 255)
+        bright.progress = currentBrightness
 
-        bright.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(
-                seekBar: SeekBar,
-                progress: Int,
-                fromUser: Boolean
-            ) {
-                if (fromUser) {
-                    ShizukuHelper.setBrightness(progress)
+        bright.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+
+                override fun onProgressChanged(
+                    seekBar: SeekBar,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) {
+                        try {
+                            ShizukuHelper.setBrightness(progress)
+                        } catch (_: Exception) {
+                            if (::msg.isInitialized) {
+                                msg.text = "No se pudo cambiar el brillo"
+                            }
+                        }
+                    }
                 }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) {}
+
+                override fun onStopTrackingTouch(seekBar: SeekBar) {}
             }
+        )
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {}
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {}
-        })
-
-        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        // VOLUMEN
+        val audio = ctx.getSystemService(
+            Context.AUDIO_SERVICE
+        ) as AudioManager
 
         vol.max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         vol.progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
 
-        vol.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(
-                seekBar: SeekBar,
-                progress: Int,
-                fromUser: Boolean
-            ) {
-                if (fromUser) {
-                    try {
-                        audio.setStreamVolume(
-                            AudioManager.STREAM_MUSIC,
-                            progress,
-                            0
-                        )
-                    } catch (_: SecurityException) {
+        vol.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+
+                override fun onProgressChanged(
+                    seekBar: SeekBar,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) {
+                        try {
+                            audio.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                progress,
+                                0
+                            )
+                        } catch (_: Exception) {
+                            if (::msg.isInitialized) {
+                                msg.text = "No se pudo cambiar el volumen"
+                            }
+                        }
                     }
                 }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) {}
+
+                override fun onStopTrackingTouch(seekBar: SeekBar) {}
             }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {}
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {}
-        })
+        )
     }
 
     private fun add(
@@ -998,6 +1017,7 @@ class HudRed(
         portrait: Boolean = false,
         onClose: () -> Unit
     ): FrameLayout {
+
         connectSliders(bright, vol)
 
         return if (portrait) {
@@ -1013,6 +1033,7 @@ class HudRed(
         bright: SeekBar,
         vol: SeekBar
     ): FrameLayout {
+
         val metrics = ctx.resources.displayMetrics
         val screenW = metrics.widthPixels.toFloat()
 
@@ -1031,7 +1052,7 @@ class HudRed(
         }
 
         val wTotal = 860f
-        val hTotal = 1280f
+        val hTotal = 1360f
 
         fun pAdd(
             view: View,
@@ -1220,6 +1241,7 @@ class HudRed(
         bright: SeekBar,
         vol: SeekBar
     ): FrameLayout {
+
         val root = FrameLayout(ctx).apply {
             setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
